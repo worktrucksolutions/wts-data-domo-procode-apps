@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Domo CLI session (do not commit)
+.domo/
+.ryuu/
+
+# Build output
+dist/
+build/
+.output/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test / coverage
+coverage/
+.nyc_output/
+
+# Temp
+tmp/
+temp/
+.tmp/
+
+# Cursor IDE (local)
+.cursor/

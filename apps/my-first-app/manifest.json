@@ -1,0 +1,21 @@
+{
+  "name": "my-first-app",
+  "version": "1.0.1",
+  "size": {
+    "width": 3,
+    "height": 2
+  },
+  "fileName": "manifest.json",
+  "datasetsMapping": [
+    {
+      "dataSetId": "aaa0438d-bcc3-45f3-90aa-9dc07c3e80b5",
+      "alias": "calls",
+      "fields": [
+        { "alias": "leadSource", "columnName": "Lead Source" },
+        { "alias": "calledAt", "columnName": "CalledAt" },
+        { "alias": "dealerNumericId", "columnName": "Dealer Numeric ID" }
+      ]
+    }
+  ],
+  "id": "625314cb-c00b-4a5c-acb6-7e1d1645b6c4"
+}

@@ -1,0 +1,30 @@
+{
+  "name": "domo-call-reporting",
+  "version": "0.0.11",
+  "description": "Dealer-scoped call reporting dashboard with KPIs, stacked volume, and call log",
+  "size": {
+    "width": 6,
+    "height": 4
+  },
+  "fullpage": true,
+  "datasetsMapping": [
+    {
+      "dataSetId": "bac69870-29b8-4382-acf3-6e19ec117faf",
+      "alias": "calls",
+      "fields": []
+    }
+  ],
+  "ignore": [
+    "**/*.md",
+    "README.md",
+    "node_modules/**",
+    "src/**",
+    "scripts/**",
+    "vite.config.js",
+    "package.json",
+    "package-lock.json",
+    ".tmp/**"
+  ],
+  "id": "12ac2d84-b9ee-4906-8296-c54743b09c38",
+  "fileName": "manifest.json"
+}

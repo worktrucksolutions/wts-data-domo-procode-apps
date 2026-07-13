@@ -1,0 +1,15 @@
+{
+  "name": "Starter App",
+  "version": "0.0.1",
+  "description": "Minimal Domo Pro Code reference — copy to apps/<your-app>/ and customize",
+  "size": {
+    "width": 1,
+    "height": 1
+  },
+  "fullpage": false,
+  "mapping": [],
+  "ignore": [
+    "**/*.md",
+    "README.md"
+  ]
+}

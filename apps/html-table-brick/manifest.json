@@ -1,0 +1,63 @@
+{
+  "name": "html-table-brick",
+  "version": "0.0.4",
+  "description": "Interactive DataTables view of call tracking data",
+  "size": {
+    "width": 4,
+    "height": 3
+  },
+  "fullpage": false,
+  "datasetsMapping": [
+    {
+      "dataSetId": "bac69870-29b8-4382-acf3-6e19ec117faf",
+      "alias": "calls",
+      "fields": [
+        {
+          "alias": "call_datetime",
+          "columnName": "call_datetime"
+        },
+        {
+          "alias": "contact_name",
+          "columnName": "contact_name"
+        },
+        {
+          "alias": "contact_city",
+          "columnName": "contact_city"
+        },
+        {
+          "alias": "contact_state",
+          "columnName": "contact_state"
+        },
+        {
+          "alias": "contact_phone",
+          "columnName": "contact_phone"
+        },
+        {
+          "alias": "talk_time",
+          "columnName": "talk_time"
+        },
+        {
+          "alias": "summary",
+          "columnName": "summary"
+        },
+        {
+          "alias": "call_status",
+          "columnName": "call_status"
+        },
+        {
+          "alias": "call_category",
+          "columnName": "call_category"
+        }
+      ]
+    }
+  ],
+  "ignore": [
+    "**/*.md",
+    "README.md",
+    "package.json",
+    "package-lock.json",
+    "node_modules/**"
+  ],
+  "fileName": "manifest.json",
+  "id": "5b48b81e-13a8-42b2-82fb-cab4fdf6f447"
+}

@@ -1,0 +1,175 @@
+body {
+  margin: 0;
+  padding: 6px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+#myTable {
+  width: 100%;
+  font-size: 12px;
+}
+
+#myTable thead th {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#myTable tbody td {
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 6px 8px;
+}
+
+#myTable_wrapper {
+  font-size: 12px;
+}
+
+#myTable_wrapper .dataTables_length,
+#myTable_wrapper .dataTables_filter,
+#myTable_wrapper .dataTables_info,
+#myTable_wrapper .dataTables_paginate {
+  font-size: 11px;
+}
+
+#myTable_wrapper input,
+#myTable_wrapper select {
+  background-color: #fff;
+  font-size: 11px;
+}
+
+#myTable .call-date,
+#myTable .caller-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#myTable .call-time,
+#myTable .caller-location {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: #616161;
+  white-space: nowrap;
+}
+
+/* Keep date + caller primary lines from soft-wrapping */
+#myTable th.call-datetime-cell,
+#myTable td.call-datetime-cell {
+  min-width: 7.75rem;
+  width: 7.75rem;
+  white-space: nowrap;
+}
+
+#myTable th.caller-location-cell,
+#myTable td.caller-location-cell {
+  min-width: 11rem;
+  white-space: nowrap;
+}
+
+#myTable tbody td.talk-time-cell {
+  text-align: right;
+}
+
+#myTable .category-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+#myTable .category-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#myTable .category-label {
+  font-weight: 700;
+}
+
+#myTable td.summary-cell {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  color: #0d47a1;
+}
+
+#myTable td.summary-cell:hover {
+  text-decoration: underline;
+  background-color: #e3f2fd;
+}
+
+.summary-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.summary-modal-overlay.is-open {
+  display: flex;
+}
+
+.summary-modal {
+  background: #fff;
+  border-radius: 10px;
+  max-width: 640px;
+  width: 100%;
+  max-height: 80vh;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.summary-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.summary-modal-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: #1a2b3c;
+}
+
+.summary-modal-close {
+  border: none;
+  background: transparent;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #616161;
+  padding: 0 0.25rem;
+}
+
+.summary-modal-close:hover {
+  color: #212121;
+}
+
+.summary-modal-body {
+  padding: 1rem;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  color: #333;
+  font-size: 0.875rem;
+}

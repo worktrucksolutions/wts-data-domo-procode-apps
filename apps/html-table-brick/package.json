@@ -1,0 +1,14 @@
+{
+  "name": "html-table-brick",
+  "private": true,
+  "version": "0.0.1",
+  "description": "DataTables HTML table brick for Domo Pro Code",
+  "scripts": {
+    "dev": "domo dev",
+    "publish": "domo publish"
+  },
+  "dependencies": {
+    "@domoinc/query": "^1.2.1",
+    "ryuu.js": "^6.0.4"
+  }
+}

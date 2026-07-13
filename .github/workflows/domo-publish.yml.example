@@ -1,0 +1,57 @@
+# Example GitHub Actions workflow for deploying a Domo Pro Code app.
+# Copy to .github/workflows/domo-publish.yml and customize.
+#
+# Secrets required:
+#   DOMO_TOKEN        — Developer access token
+# Variables (or secrets):
+#   DOMO_INSTANCE     — https://yourcompany.domo.com
+#
+# For monorepo: set APP_WORKING_DIRECTORY to the app folder, e.g. apps/my-app
+
+name: Deploy Domo App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/my-app/**'
+      - '.github/workflows/domo-publish.yml'
+
+  workflow_dispatch:
+    inputs:
+      app_path:
+        description: 'App directory under apps/'
+        required: true
+        default: 'my-app'
+
+env:
+  APP_WORKING_DIRECTORY: apps/my-app
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ github.event.inputs.app_path && format('apps/{0}', github.event.inputs.app_path) || env.APP_WORKING_DIRECTORY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Optional: build step for React/Vite apps
+      # - run: npm ci && npm run build
+
+      - name: Publish to Domo
+        uses: DomoApps/domoapps-publish-action@v4
+        with:
+          domo-token: ${{ secrets.DOMO_TOKEN }}
+          domo-instance: ${{ vars.DOMO_INSTANCE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: ${{ github.event.inputs.app_path && format('apps/{0}', github.event.inputs.app_path) || env.APP_WORKING_DIRECTORY }}
+          # publish-dir: dist   # Uncomment for Vite/React builds
+
+      - name: Summary
+        run: echo "Deployed from ${{ github.event.inputs.app_path || 'configured APP_WORKING_DIRECTORY' }}"

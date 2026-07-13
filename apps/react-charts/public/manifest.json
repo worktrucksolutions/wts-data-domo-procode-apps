@@ -1,0 +1,31 @@
+{
+  "name": "react-charts",
+  "version": "0.0.4",
+  "description": "React + Recharts stacked bar chart for Call Tracking Scored",
+  "size": {
+    "width": 3,
+    "height": 2
+  },
+  "fullpage": false,
+  "datasetsMapping": [
+    {
+      "dataSetId": "383630bd-5a6d-4950-ad10-e3dfef661b2a",
+      "alias": "calls",
+      "fields": []
+    }
+  ],
+  "ignore": [
+    "**/*.md",
+    "README.md",
+    "node_modules/**",
+    "src/**",
+    "scripts/**",
+    "vite.config.js",
+    "package.json",
+    "package-lock.json",
+    ".oxlintrc.json"
+  ],
+  "fileName": "manifest.json",
+  "id": "84950848-4f38-4479-a57f-04d7b524f1a0",
+  "cardId": "698920971"
+}

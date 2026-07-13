@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Domo Starter App</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1 id="title">Domo Pro Code Starter</h1>
+      <p class="subtitle">Edit <code>app.js</code> and run <code>domo dev</code></p>
+      <section id="data-panel" class="panel hidden">
+        <h2>Sample query</h2>
+        <pre id="output">Configure mapping + proxyId to load data.</pre>
+      </section>
+      <p class="hint">
+        User: <span id="user">—</span>
+      </p>
+    </main>
+    <!-- Prefer domo.js from `domo init`, or use ryuu.js via npm in bundled apps -->
+    <script src="https://unpkg.com/ryuu.js@6/dist/ryuu.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

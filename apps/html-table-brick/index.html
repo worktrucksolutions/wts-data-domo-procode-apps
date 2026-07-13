@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HTML Table Brick</title>
+    <!-- Choose other styles on: https://datatables.net/download/ -->
+    <link
+      rel="stylesheet"
+      type="text/css"
+      href="https://cdn.datatables.net/v/ju-1.12.1/jq-3.3.1/dt-1.10.24/fh-3.1.8/r-2.2.7/datatables.min.css"
+    />
+    <link rel="stylesheet" href="base.css" />
+
+  </head>
+  <body>
+    <table id="myTable" class="display"></table>
+
+    <div id="summary-modal-overlay" class="summary-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="summary-modal-title">
+      <div class="summary-modal">
+        <div class="summary-modal-header">
+          <h2 id="summary-modal-title">AI Summary</h2>
+          <button type="button" id="summary-modal-close" class="summary-modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="summary-modal-body" class="summary-modal-body"></div>
+      </div>
+    </div>
+
+    <script
+      type="text/javascript"
+      src="https://cdn.datatables.net/v/ju-1.12.1/jq-3.3.1/dt-1.10.24/fh-3.1.8/r-2.2.7/datatables.min.js"
+    ></script>
+    <script src="https://unpkg.com/ryuu.js@6/dist/domo.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@domoinc/query@1.2.1/dist/query.min.js"></script>
+    <script src="code.js"></script>
+  </body>
+</html>

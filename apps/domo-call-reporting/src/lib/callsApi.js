@@ -1,0 +1,620 @@
+import domo from 'ryuu.js'
+import { formatMonthAxis, formatTalkTime, monthsBetween, toMonthKey } from './dateRange'
+import { categoryStyle } from './categoryColors'
+import { QUALIFIED_CATEGORIES, UNANSWERED_STATUSES } from './metrics'
+import { normalizeDomoRows, pickField } from './normalizeDomoRows'
+
+const DATASET_ALIAS = 'calls'
+const LOG_LIMIT = 1000
+
+function formatFilterValue(value) {
+  if (value == null) return "''"
+  const text = String(value).replace(/'/g, "''")
+  return `'${text}'`
+}
+
+function formatDateTimeFilter(date) {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  const ss = String(date.getSeconds()).padStart(2, '0')
+  return `'${y}-${m}-${d} ${hh}:${mm}:${ss}'`
+}
+
+function buildHostDealerFilterClause(hostFilter) {
+  const codes = hostFilter?.codes ?? []
+  const names = hostFilter?.names ?? []
+
+  if (codes.length === 1) {
+    return `dealer_code = ${formatFilterValue(codes[0])}`
+  }
+  if (codes.length > 1) {
+    return `dealer_code IN [${codes.map(formatFilterValue).join(',')}]`
+  }
+  if (names.length === 1) {
+    return `dealer_name = ${formatFilterValue(names[0])}`
+  }
+  if (names.length > 1) {
+    return `dealer_name IN [${names.map(formatFilterValue).join(',')}]`
+  }
+  return null
+}
+
+function intersectDealersWithHost(dealers, hostFilter) {
+  const codes = hostFilter?.codes ?? []
+  const names = hostFilter?.names ?? []
+
+  if (codes.length) {
+    const codeSet = new Set(codes.map((code) => code.toLowerCase()))
+    return dealers.filter((dealer) =>
+      codeSet.has(String(dealer.code || '').toLowerCase()),
+    )
+  }
+  if (names.length) {
+    const nameSet = new Set(names.map((name) => name.toLowerCase()))
+    return dealers.filter((dealer) =>
+      nameSet.has(String(dealer.name || '').toLowerCase()),
+    )
+  }
+  return dealers
+}
+
+function dealerDateFilters(scope, start, end) {
+  let dealerClause = null
+  if (scope?.dealerCode) {
+    dealerClause = `dealer_code = ${formatFilterValue(scope.dealerCode)}`
+  } else if (scope?.dealerName) {
+    dealerClause = `dealer_name = ${formatFilterValue(scope.dealerName)}`
+  }
+
+  if (!dealerClause) {
+    throw new Error('Dealer scope requires dealer_code or dealer_name')
+  }
+
+  return [
+    dealerClause,
+    `call_datetime >= ${formatDateTimeFilter(start)}`,
+    `call_datetime <= ${formatDateTimeFilter(end)}`,
+  ]
+}
+
+function buildQuery(parts) {
+  return `/data/v1/${DATASET_ALIAS}?${parts.filter(Boolean).join('&')}`
+}
+
+async function queryRows(parts) {
+  const response = await domo.get(buildQuery(parts), {
+    format: 'array-of-objects',
+  })
+  return normalizeDomoRows(response)
+}
+
+function parseCount(row, dimensionKeys = []) {
+  const skip = new Set(dimensionKeys.map((key) => key.toLowerCase()))
+
+  const preferred = pickField(row, [
+    'ctm_id',
+    'CTM ID',
+    'count',
+    'COUNT',
+    '_count',
+  ])
+  if (preferred != null && preferred !== '') {
+    const n = Number(preferred)
+    if (Number.isFinite(n)) return n
+  }
+
+  for (const [key, value] of Object.entries(row)) {
+    if (skip.has(key.toLowerCase())) continue
+    if (/category|dealer|status|name|phone|summary|city|state/i.test(key)) {
+      continue
+    }
+    if (/count/i.test(key) && value != null && value !== '') {
+      const n = Number(value)
+      if (Number.isFinite(n)) return n
+    }
+  }
+
+  for (const [key, value] of Object.entries(row)) {
+    if (skip.has(key.toLowerCase())) continue
+    if (value == null || value === '') continue
+    if (typeof value === 'string' && /[a-zA-Z]/.test(value)) continue
+    const n = Number(value)
+    if (Number.isFinite(n)) return n
+  }
+
+  return 0
+}
+
+function parseAvg(row) {
+  const value = pickField(row, ['talk_time', 'avg', 'AVG', '_avg'])
+  const n = Number(value)
+  return Number.isFinite(n) ? n : 0
+}
+
+function parseTalkSeconds(value) {
+  if (value == null || value === '') return 0
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  const text = String(value).trim()
+  if (/^\d+(\.\d+)?$/.test(text)) return Number(text)
+  const parts = text.split(':').map(Number)
+  if (parts.length === 2 && parts.every((n) => Number.isFinite(n))) {
+    return parts[0] * 60 + parts[1]
+  }
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2]
+  }
+  return 0
+}
+
+function formatPhone(value) {
+  if (!value) return ''
+  const digits = String(value).replace(/\D/g, '')
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
+  }
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+  }
+  return String(value)
+}
+
+function parseCallDatetime(value) {
+  if (!value) return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** Month key (`YYYY-MM`) from Domo dategrain, year_month, or raw dates. */
+function monthKeyFromValue(value) {
+  if (value == null || value === '') return null
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const asInt = Math.trunc(value)
+    // Dataset year_month values look like 202607
+    if (asInt >= 190001 && asInt <= 210012) {
+      const text = String(asInt)
+      if (text.length === 6) {
+        return `${text.slice(0, 4)}-${text.slice(4, 6)}`
+      }
+    }
+    const fromEpoch = new Date(value)
+    if (!Number.isNaN(fromEpoch.getTime())) return toMonthKey(fromEpoch)
+  }
+
+  const text = String(value).trim()
+  if (/^\d{6}$/.test(text)) {
+    return `${text.slice(0, 4)}-${text.slice(4, 6)}`
+  }
+  if (/^\d{4}-\d{2}/.test(text)) {
+    return text.slice(0, 7)
+  }
+
+  const d = parseCallDatetime(text)
+  return d ? toMonthKey(d) : null
+}
+
+function pickMonthKey(row) {
+  const direct = pickField(row, [
+    'year_month',
+    'Year Month',
+    'call_datetime',
+    'Call Datetime',
+    'CALL_DATETIME',
+  ])
+  const fromDirect = monthKeyFromValue(direct)
+  if (fromDirect) return fromDirect
+
+  for (const [key, value] of Object.entries(row)) {
+    if (/category|count|ctm|status|dealer|talk|avg/i.test(key)) continue
+    const fromValue = monthKeyFromValue(value)
+    if (fromValue) return fromValue
+  }
+
+  return null
+}
+
+/**
+ * Distinct dealers for the dropdown.
+ * Pass host page/embed filter values so the list refreshes correctly even when
+ * Domo does not re-scope /data/v1 automatically on filter change.
+ */
+export async function fetchDealers(hostFilter = { names: [], codes: [] }) {
+  const parts = [
+    'fields=dealer_code,dealer_name',
+    'groupby=dealer_code,dealer_name',
+    'limit=10000',
+  ]
+
+  const hostClause = buildHostDealerFilterClause(hostFilter)
+  if (hostClause) {
+    parts.push(`filter=${hostClause}`)
+  }
+
+  let rows = []
+  try {
+    rows = await queryRows(parts)
+  } catch (err) {
+    // IN syntax can vary by Domo version — fall back to unfiltered groupby.
+    if (hostClause) {
+      console.warn(
+        '[callsApi] host-filtered dealer query failed; retrying without explicit filter',
+        err,
+      )
+      rows = await queryRows([
+        'fields=dealer_code,dealer_name',
+        'groupby=dealer_code,dealer_name',
+        'limit=10000',
+      ])
+    } else {
+      throw err
+    }
+  }
+
+  let dealers = rows
+    .map((row) => {
+      const code = String(
+        pickField(row, ['dealer_code', 'Dealer Code']) ?? '',
+      ).trim()
+      const name = String(
+        pickField(row, ['dealer_name', 'Dealer Name']) ?? '',
+      ).trim()
+      return { code, name }
+    })
+    .filter((dealer) => dealer.name || dealer.code)
+
+  dealers = intersectDealersWithHost(dealers, hostFilter)
+
+  // If the API ignored host filters, seed options from the page/embed values.
+  if (
+    !dealers.length &&
+    (hostFilter.names?.length || hostFilter.codes?.length)
+  ) {
+    if (hostFilter.names?.length) {
+      dealers = hostFilter.names.map((name) => ({ code: '', name }))
+    } else {
+      dealers = hostFilter.codes.map((code) => ({ code, name: code }))
+    }
+  }
+
+  dealers.sort((a, b) =>
+    (a.name || a.code).localeCompare(b.name || b.code, undefined, {
+      sensitivity: 'base',
+    }),
+  )
+
+  return dealers
+}
+
+/**
+ * Dataset-wide earliest/latest month keys (`YYYY-MM`) for the month pickers.
+ */
+export async function fetchMonthBounds() {
+  let rows = []
+  try {
+    rows = await queryRows([
+      'fields=year_month',
+      'min=year_month',
+      'max=year_month',
+      'limit=1',
+    ])
+  } catch {
+    rows = []
+  }
+
+  if (rows.length) {
+    const row = rows[0]
+    const minKey = monthKeyFromValue(
+      pickField(row, ['min', 'MIN', 'year_month', 'Year Month']),
+    )
+    const maxKey = monthKeyFromValue(
+      pickField(row, ['max', 'MAX', 'year_month', 'Year Month']),
+    )
+    // When min+max land on the same field name, fall through to groupby.
+    if (minKey && maxKey && minKey !== maxKey) {
+      return { minKey, maxKey }
+    }
+    if (minKey && maxKey && Object.keys(row).length >= 2) {
+      const values = Object.values(row)
+        .map((value) => monthKeyFromValue(value))
+        .filter(Boolean)
+        .sort()
+      if (values.length) {
+        return { minKey: values[0], maxKey: values[values.length - 1] }
+      }
+    }
+  }
+
+  rows = await queryRows([
+    'fields=year_month',
+    'groupby=year_month',
+    'limit=10000',
+  ])
+
+  const keys = rows
+    .map((row) =>
+      monthKeyFromValue(pickField(row, ['year_month', 'Year Month'])),
+    )
+    .filter(Boolean)
+    .sort()
+
+  if (!keys.length) return null
+  return { minKey: keys[0], maxKey: keys[keys.length - 1] }
+}
+
+/**
+ * KPI inputs from aggregated category + status counts (dealer + month range).
+ */
+export async function fetchKpiAggregates(scope, start, end) {
+  const filters = dealerDateFilters(scope, start, end).join(',')
+
+  const [categoryRows, statusRows] = await Promise.all([
+    queryRows([
+      'fields=call_category',
+      "count='ctm_id'",
+      'groupby=call_category',
+      `filter=${filters}`,
+      'limit=500',
+    ]),
+    queryRows([
+      'fields=call_status',
+      "count='ctm_id'",
+      'avg=talk_time',
+      'groupby=call_status',
+      `filter=${filters}`,
+      'limit=500',
+    ]),
+  ])
+
+  const byCategory = new Map()
+  for (const row of categoryRows) {
+    const category = String(
+      pickField(row, ['call_category', 'Call Category']) ?? '(not set)',
+    )
+    byCategory.set(
+      category,
+      (byCategory.get(category) || 0) + parseCount(row, ['call_category']),
+    )
+  }
+
+  const byStatus = []
+  for (const row of statusRows) {
+    byStatus.push({
+      status: String(pickField(row, ['call_status', 'Call Status']) ?? ''),
+      count: parseCount(row, ['call_status']),
+      avgTalk: parseAvg(row),
+    })
+  }
+
+  return { byCategory, byStatus }
+}
+
+export function computeKpisFromAggregates({ byCategory, byStatus }) {
+  let total = 0
+  let qualified = 0
+  for (const [category, count] of byCategory.entries()) {
+    total += count
+    if (QUALIFIED_CATEGORIES.has(category)) qualified += count
+  }
+
+  let unanswered = 0
+  let answeredCount = 0
+  let talkWeighted = 0
+  for (const item of byStatus) {
+    const isUnanswered = UNANSWERED_STATUSES.has(item.status.toLowerCase())
+    if (isUnanswered) {
+      unanswered += item.count
+    } else {
+      answeredCount += item.count
+      talkWeighted += item.avgTalk * item.count
+    }
+  }
+
+  // Prefer category total when status query is empty / mismatched.
+  if (total === 0) {
+    total = byStatus.reduce((sum, item) => sum + item.count, 0)
+  }
+
+  const avgTalk = answeredCount ? talkWeighted / answeredCount : 0
+
+  return {
+    totalCalls: total,
+    qualifiedLeads: qualified,
+    qualifiedPct: total ? Math.round((qualified / total) * 100) : 0,
+    answerRate: total ? Math.round(((total - unanswered) / total) * 100) : 0,
+    unansweredCount: unanswered,
+    avgTalkTime: formatTalkTime(avgTalk),
+  }
+}
+
+/**
+ * Stacked monthly volume by call_category for one dealer.
+ * Prefer year_month groupby (dataset column) over dategrain — Domo often
+ * renames dategrain fields in a way that breaks month-key parsing.
+ */
+export async function fetchStackedVolume(scope, start, end) {
+  const filters = dealerDateFilters(scope, start, end).join(',')
+  const monthKeys = monthsBetween(start, end)
+
+  const fromYearMonth = await queryRows([
+    'fields=year_month,call_category',
+    "count='ctm_id'",
+    'groupby=year_month,call_category',
+    `filter=${filters}`,
+    'limit=2000',
+  ])
+
+  let chart = rowsToStackedChart(fromYearMonth, monthKeys)
+  if (chart.series.length > 0) return chart
+
+  const fromDateGrain = await queryRows([
+    'fields=call_datetime,call_category',
+    "dategrain='call_datetime' by month",
+    "count='ctm_id'",
+    'groupby=call_category',
+    `filter=${filters}`,
+    'limit=2000',
+  ])
+
+  return rowsToStackedChart(fromDateGrain, monthKeys)
+}
+
+function rowsToStackedChart(rows, monthKeys) {
+  const categoryTotals = new Map()
+  const byMonth = new Map(
+    monthKeys.map((key) => [
+      key,
+      { month: key, label: formatMonthAxis(key), total: 0 },
+    ]),
+  )
+
+  for (const row of rows) {
+    const monthKey = pickMonthKey(row)
+    if (!monthKey) continue
+    const bucket = byMonth.get(monthKey)
+    if (!bucket) continue
+
+    const category =
+      String(pickField(row, ['call_category', 'Call Category']) ?? '').trim() ||
+      '(not set)'
+    const count = parseCount(row, [
+      'year_month',
+      'call_datetime',
+      'call_category',
+    ])
+    if (!count) continue
+    bucket[category] = (bucket[category] || 0) + count
+    bucket.total += count
+    categoryTotals.set(category, (categoryTotals.get(category) || 0) + count)
+  }
+
+  return buildChartFromBuckets(byMonth, monthKeys, categoryTotals)
+}
+
+/** Legend display order (matches call-reporting). */
+const LEGEND_ORDER = [
+  'Super Lead',
+  'Sales Lead',
+  'Service Call',
+  'Sales Followup',
+  'Dealer Trade',
+  'General Inquiry',
+  'Unanswered Call',
+  'Abandoned Call',
+  'Unknown',
+  '(not set)',
+  'Wrong Number',
+  'Spam Call',
+]
+
+function legendSortIndex(name) {
+  const index = LEGEND_ORDER.indexOf(name)
+  return index === -1 ? LEGEND_ORDER.length : index
+}
+
+function buildChartFromBuckets(byMonth, monthKeys, categoryTotals) {
+  // First series renders at the bottom of the stack.
+  // Primary: count descending (most calls at bottom).
+  // Secondary: same as legend (better → worse) so among ties, better quality
+  // sits lower and worse quality (e.g. Abandoned) sits at the top.
+  const series = [...categoryTotals.entries()]
+    .sort(
+      (a, b) =>
+        b[1] - a[1] ||
+        legendSortIndex(a[0]) - legendSortIndex(b[0]) ||
+        a[0].localeCompare(b[0]),
+    )
+    .map(([name, count]) => ({
+      name,
+      count,
+      color: categoryStyle(name).dot,
+    }))
+
+  const legendSeries = [...series].sort((a, b) => {
+    const orderDiff = legendSortIndex(a.name) - legendSortIndex(b.name)
+    if (orderDiff !== 0) return orderDiff
+    return a.name.localeCompare(b.name)
+  })
+
+  const data = monthKeys.map((key) => {
+    const bucket = byMonth.get(key)
+    const point = { ...bucket }
+    for (const item of series) {
+      if (point[item.name] == null) point[item.name] = 0
+    }
+    point.total = series.reduce((sum, item) => sum + (point[item.name] || 0), 0)
+    return point
+  })
+
+  return { data, series, legendSeries }
+}
+
+/**
+ * Raw call log rows for dealer + day range (hard capped).
+ */
+export async function fetchCallLog(scope, start, end) {
+  const filters = dealerDateFilters(scope, start, end).join(',')
+  const fields = [
+    'ctm_id',
+    'call_datetime',
+    'contact_name',
+    'contact_phone',
+    'contact_city',
+    'contact_state',
+    'talk_time',
+    'summary',
+    'call_status',
+    'call_category',
+  ].join(',')
+
+  const rows = await queryRows([
+    `fields=${fields}`,
+    `filter=${filters}`,
+    'orderby=call_datetime descending',
+    `limit=${LOG_LIMIT}`,
+  ])
+
+  return rows.map((row, index) => {
+    const id = String(pickField(row, ['ctm_id', 'CTM ID']) ?? `row-${index}`)
+    return {
+      id,
+      callDatetime: parseCallDatetime(
+        pickField(row, ['call_datetime', 'Call Datetime']),
+      ),
+      contactName: String(pickField(row, ['contact_name', 'Contact Name']) ?? ''),
+      contactPhone: formatPhone(
+        pickField(row, ['contact_phone', 'Contact Phone']),
+      ),
+      contactCity: String(pickField(row, ['contact_city', 'Contact City']) ?? ''),
+      contactState: String(
+        pickField(row, ['contact_state', 'Contact State']) ?? '',
+      ),
+      talkTimeSeconds: parseTalkSeconds(
+        pickField(row, ['talk_time', 'Talk Time']),
+      ),
+      summary: String(pickField(row, ['summary', 'Summary']) ?? ''),
+      callStatus: String(pickField(row, ['call_status', 'Call Status']) ?? ''),
+      callCategory:
+        String(pickField(row, ['call_category', 'Call Category']) ?? '').trim() ||
+        '(not set)',
+    }
+  })
+}
+
+export const EMPTY_KPIS = {
+  totalCalls: 0,
+  qualifiedLeads: 0,
+  qualifiedPct: 0,
+  answerRate: 0,
+  unansweredCount: 0,
+  avgTalkTime: '0:00',
+}
+
+export const EMPTY_CHART = {
+  data: [],
+  series: [],
+  legendSeries: [],
+}
