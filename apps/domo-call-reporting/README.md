@@ -5,6 +5,14 @@ Dealer-scoped call reporting dashboard (React + Vite + Tailwind + Recharts) for 
 **Dataset:** `bac69870-29b8-4382-acf3-6e19ec117faf`  
 **Manifest alias:** `calls` (chosen in code — not assigned by Domo after card creation)
 
+## Skills
+
+Project skills for agents (under `.cursor/skills/`):
+
+- `domo-procode-app` — scaffold, manifest, publish, Tailwind shell
+- `domo-procode-data` — `/data/v1`, SQL, selective queries
+- `domo-procode-filters` — page filters vs embed pfilters
+
 ## Query flow
 
 1. On load: distinct `dealer_code` + `dealer_name` via `groupby` (no full dataset pull)

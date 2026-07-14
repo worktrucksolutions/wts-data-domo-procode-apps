@@ -1,0 +1,53 @@
+---
+description: Conventions for Domo Pro Code app development in this workspace
+globs:
+  - apps/**/*
+  - "**/manifest.json"
+alwaysApply: false
+---
+
+# Domo Pro Code Apps
+
+For deep patterns, load project skills under `.cursor/skills/`:
+
+- `domo-procode-app` — scaffold, manifest, Vite publish, Tailwind shell
+- `domo-procode-data` — `/data/v1`, SQL API, selective queries
+- `domo-procode-filters` — page filters vs embed pfilters
+
+## Project layout
+
+- Each app lives under `apps/<app-name>/` with its own `manifest.json` (Vite apps: `public/manifest.json` → `dist/`)
+- Bump **`manifest.json` version** before publish to retain prior versions
+- After first `domo publish`, persist `id` in source manifest
+- Set `proxyId` from a Domoapps UUID instance for local data/AppDB/Workflows/Code Engine (not numeric card URL id)
+
+## manifest.json
+
+- `datasetsMapping`: dataset id + **alias** → use the same alias in `/data/v1/{alias}` and SQL
+- You choose the alias in code; Domo does not assign one after card creation
+- `ignore`: glob patterns for files excluded from publish (exclude `src/**`, `node_modules/**`)
+- `thumbnail.png`: 300×300 required before card creation
+
+## SDK
+
+- Vanilla apps: local `domo.js` from `domo init` or `ryuu.js` from npm/CDN
+- Prefer `domo.data`, `domo.appdb`, `domo.workflow`, `domo.codeEngine` namespaces (ryuu.js v6)
+
+## Local dev
+
+```bash
+# React/Vite exemplar
+cd apps/domo-call-reporting
+npm run domo:publish   # vite build && domo publish -d dist
+npm run domo:dev       # build + local proxy against dist/
+```
+
+See `docs/GETTING-STARTED.md`.
+
+## MCP
+
+Use Domo MCP (see `docs/DOMO-MCP.md`) to discover datasets and draft mappings—do not embed tokens in app code.
+
+## CI
+
+See `.github/workflows/domo-publish.yml.example` for deploy automation.
