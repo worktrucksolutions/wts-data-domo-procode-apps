@@ -19,26 +19,38 @@ function normalizeColumn(column) {
 }
 
 function collectValues(filter) {
-  const raw = filter?.values
-  if (!Array.isArray(raw)) return []
-  return raw
+  const raw = filter?.values ?? filter?.value
+  if (raw == null) return []
+  const list = Array.isArray(raw) ? raw : [raw]
+  return list
     .map((value) => String(value ?? '').trim())
     .filter((value) => value !== '')
 }
 
+function filterColumnName(filter) {
+  return normalizeColumn(
+    filter?.column ??
+      filter?.columnName ??
+      filter?.key ??
+      filter?.field ??
+      filter?.name,
+  )
+}
+
 /**
- * Pull dealer_name (page) and dealer_code (embed) values from host filters.
+ * Pull dealer_name (page) and dealer_code (embed/programmatic) values from
+ * host filter payloads. Accepts Domo page-filter and embed/pfilter shapes.
  */
 export function extractDealerFilter(filters) {
   const names = []
   const codes = []
 
   for (const filter of filters ?? []) {
-    const column = normalizeColumn(filter.column ?? filter.columnName)
+    const column = filterColumnName(filter)
     const operator = String(filter.operator ?? filter.operand ?? 'IN')
       .trim()
       .toUpperCase()
-    if (!SINGLE_VALUE_OPS.has(operator)) continue
+    if (operator && !SINGLE_VALUE_OPS.has(operator)) continue
 
     const values = collectValues(filter)
     if (!values.length) continue
@@ -56,22 +68,102 @@ export function extractDealerFilter(filters) {
   }
 }
 
+function parseFilterList(raw) {
+  if (!raw) return []
+  const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+  if (Array.isArray(parsed)) return parsed
+  if (Array.isArray(parsed?.filters)) return parsed.filters
+  if (Array.isArray(parsed?.pfilters)) return parsed.pfilters
+  return []
+}
+
 /**
- * Resolve a single-dealer scope for auto-load / locked UI.
- * Precedence: single dealer_code → single dealer_name → single visible dealer
- * (only when host has no dealer filter and dealer list is settled).
+ * Read filters from embed URL query/hash (`pfilters` or `filters`).
+ * Private embeds often put dealer_code here; Domo page apps usually do not.
+ */
+export function readUrlDealerFilters() {
+  try {
+    const candidates = [
+      window.location.search,
+      window.location.hash.includes('?')
+        ? window.location.hash.slice(window.location.hash.indexOf('?'))
+        : '',
+    ]
+
+    for (const candidate of candidates) {
+      if (!candidate) continue
+      const params = new URLSearchParams(
+        candidate.startsWith('?') ? candidate : `?${candidate}`,
+      )
+      const raw = params.get('pfilters') || params.get('filters')
+      if (!raw) continue
+      const decoded = decodeURIComponent(raw)
+      const list = parseFilterList(decoded)
+      const extracted = extractDealerFilter(list)
+      if (extracted.names.length || extracted.codes.length) return extracted
+    }
+  } catch {
+    // ignore
+  }
+  return { names: [], codes: [] }
+}
+
+/**
+ * True when the card is hosted by a cross-origin parent (CBI / private embed).
+ * Domo dashboard cards also run in an iframe, but that parent is same-origin.
+ */
+export function isExternalEmbed() {
+  try {
+    if (window.self === window.top) return false
+    try {
+      // Same-origin parents (native Domo pages) allow this access.
+      void window.top.location.href
+      return false
+    } catch {
+      // Cross-origin parent throws — treat as external embed.
+      return true
+    }
+  } catch {
+    return true
+  }
+}
+
+function filtersEqual(a, b) {
+  const an = [...(a?.names ?? [])].sort()
+  const bn = [...(b?.names ?? [])].sort()
+  const ac = [...(a?.codes ?? [])].sort()
+  const bc = [...(b?.codes ?? [])].sort()
+  return (
+    an.length === bn.length &&
+    ac.length === bc.length &&
+    an.every((value, index) => value === bn[index]) &&
+    ac.every((value, index) => value === bc[index])
+  )
+}
+
+/**
+ * Resolve locked dealer scope.
+ * - dealer_code → always embed lock (hide select)
+ * - dealer_name on Domo page → page lock (show locked select)
+ * - dealer_name on external embed → embed lock (hide select)
+ * - external embed with exactly one page-scoped dealer → embed lock
  */
 export function resolveDealerScope({
   names = [],
   codes = [],
   dealers = [],
-  dealersLoading = false,
+  pageScopedDealers = [],
+  externalEmbed = false,
 }) {
   if (codes.length === 1) {
     const code = codes[0]
-    const match = dealers.find(
-      (d) => String(d.code || '').toLowerCase() === code.toLowerCase(),
-    )
+    const match =
+      dealers.find(
+        (d) => String(d.code || '').toLowerCase() === code.toLowerCase(),
+      ) ||
+      pageScopedDealers.find(
+        (d) => String(d.code || '').toLowerCase() === code.toLowerCase(),
+      )
     return {
       dealerCode: code,
       dealerName: match?.name ?? null,
@@ -82,31 +174,31 @@ export function resolveDealerScope({
 
   if (names.length === 1) {
     const name = names[0]
-    const match = dealers.find(
-      (d) => d.name.toLowerCase() === name.toLowerCase(),
-    )
+    const match =
+      dealers.find((d) => d.name.toLowerCase() === name.toLowerCase()) ||
+      pageScopedDealers.find((d) => d.name.toLowerCase() === name.toLowerCase())
     return {
       dealerCode: match?.code ?? null,
       dealerName: name,
       locked: true,
-      source: 'page',
+      // Embed programmatic filters should hide the picker even when the host
+      // only wires dealer_name through.
+      source: externalEmbed ? 'embed' : 'page',
     }
   }
 
-  // Multi host values: no auto scope (user must pick from scoped dropdown).
   if (codes.length > 1 || names.length > 1) {
     return null
   }
 
-  // Avoid sticking on a stale single dealer while a refresh is in flight.
-  if (dealersLoading) return null
-
-  if (dealers.length === 1) {
+  // CBI / private embed with JWT or pfilters that never arrive as events:
+  // /data/v1 is already scoped to one dealer.
+  if (externalEmbed && pageScopedDealers.length === 1) {
     return {
-      dealerCode: dealers[0].code || null,
-      dealerName: dealers[0].name || null,
-      locked: false,
-      source: 'single',
+      dealerCode: pageScopedDealers[0].code || null,
+      dealerName: pageScopedDealers[0].name || null,
+      locked: true,
+      source: 'embed',
     }
   }
 
@@ -140,14 +232,119 @@ export function lockHint(source) {
   return ''
 }
 
+/**
+ * Hidden by default. Show when the user must pick, or when a Domo page
+ * dealer_name filter keeps the control visible (locked).
+ * Always hidden for dealer_code and for external-embed locks.
+ */
+export function shouldShowDealerSelect({
+  dealersLoading,
+  dealers = [],
+  autoScope,
+  hostFilter,
+  externalEmbed = false,
+}) {
+  const codes = hostFilter?.codes ?? []
+  const names = hostFilter?.names ?? []
+
+  // Any dealer_code host/embed filter hides the control.
+  if (codes.length > 0) return false
+  if (autoScope?.source === 'embed') return false
+
+  // On external embeds, never show the picker when a single dealer is locked
+  // (CBI pfilters / JWT), even if the filter arrived as dealer_name.
+  if (externalEmbed && (names.length === 1 || autoScope?.locked)) return false
+
+  // Domo page dealer_name filter: keep the control visible (locked).
+  if (autoScope?.source === 'page' || names.length === 1) return true
+
+  if (dealersLoading && dealers.length === 0) return false
+
+  return dealers.length > 1
+}
+
 export function subscribeHostFilters(onChange) {
-  if (typeof domo?.onFiltersUpdated !== 'function') {
-    onChange([])
+  let last = { names: [], codes: [] }
+  let sawNonEmptyLive = false
+
+  const push = (next) => {
+    const normalized = {
+      names: [...(next.names ?? [])],
+      codes: [...(next.codes ?? [])],
+    }
+    if (filtersEqual(last, normalized)) return
+    last = normalized
+    onChange(normalized)
+  }
+
+  // Seed once from URL for private embeds that put dealer_code in pfilters.
+  const fromUrl = readUrlDealerFilters()
+  if (fromUrl.names.length || fromUrl.codes.length) {
+    push(fromUrl)
+  }
+
+  const handleLive = (filters) => {
+    const fromEvent = extractDealerFilter(
+      Array.isArray(filters) ? filters : [],
+    )
+
+    if (fromEvent.names.length || fromEvent.codes.length) {
+      sawNonEmptyLive = true
+      push(fromEvent)
+      return
+    }
+
+    // Empty live payload.
+    if (sawNonEmptyLive) {
+      // Domo cleared a previously applied filter — do not re-merge stale URL
+      // pfilters (that caused the All Dealers sticky lock on dashboards).
+      push({ names: [], codes: [] })
+      return
+    }
+
+    // No non-empty live filter yet — keep URL seed for CBI / private embeds.
+    const url = readUrlDealerFilters()
+    if (url.names.length || url.codes.length) {
+      push(url)
+    } else {
+      push({ names: [], codes: [] })
+    }
+  }
+
+  const unsubscribers = []
+
+  if (typeof domo?.onFiltersUpdated === 'function') {
+    unsubscribers.push(
+      domo.onFiltersUpdated((filters) => {
+        handleLive(filters)
+      }),
+    )
+  }
+
+  if (
+    typeof domo?.onFiltersUpdate === 'function' &&
+    domo.onFiltersUpdate !== domo.onFiltersUpdated
+  ) {
+    unsubscribers.push(
+      domo.onFiltersUpdate((filters) => {
+        handleLive(filters)
+      }),
+    )
+  }
+
+  if (!unsubscribers.length) {
     return () => {}
   }
-  return domo.onFiltersUpdated((filters) => {
-    onChange(Array.isArray(filters) ? filters : [])
-  })
+
+  return () => {
+    for (const unsubscribe of unsubscribers) {
+      try {
+        unsubscribe()
+      } catch {
+        // ignore
+      }
+    }
+  }
 }
 
 export function subscribeCallsDataUpdated(onChange) {

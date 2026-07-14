@@ -23,44 +23,6 @@ function formatDateTimeFilter(date) {
   return `'${y}-${m}-${d} ${hh}:${mm}:${ss}'`
 }
 
-function buildHostDealerFilterClause(hostFilter) {
-  const codes = hostFilter?.codes ?? []
-  const names = hostFilter?.names ?? []
-
-  if (codes.length === 1) {
-    return `dealer_code = ${formatFilterValue(codes[0])}`
-  }
-  if (codes.length > 1) {
-    return `dealer_code IN [${codes.map(formatFilterValue).join(',')}]`
-  }
-  if (names.length === 1) {
-    return `dealer_name = ${formatFilterValue(names[0])}`
-  }
-  if (names.length > 1) {
-    return `dealer_name IN [${names.map(formatFilterValue).join(',')}]`
-  }
-  return null
-}
-
-function intersectDealersWithHost(dealers, hostFilter) {
-  const codes = hostFilter?.codes ?? []
-  const names = hostFilter?.names ?? []
-
-  if (codes.length) {
-    const codeSet = new Set(codes.map((code) => code.toLowerCase()))
-    return dealers.filter((dealer) =>
-      codeSet.has(String(dealer.code || '').toLowerCase()),
-    )
-  }
-  if (names.length) {
-    const nameSet = new Set(names.map((name) => name.toLowerCase()))
-    return dealers.filter((dealer) =>
-      nameSet.has(String(dealer.name || '').toLowerCase()),
-    )
-  }
-  return dealers
-}
-
 function dealerDateFilters(scope, start, end) {
   let dealerClause = null
   if (scope?.dealerCode) {
@@ -78,6 +40,28 @@ function dealerDateFilters(scope, start, end) {
     `call_datetime >= ${formatDateTimeFilter(start)}`,
     `call_datetime <= ${formatDateTimeFilter(end)}`,
   ]
+}
+
+/** Manual picks must bypass Domo page filters (they can stick after All Dealers). */
+function shouldBypassPageFilters(scope) {
+  return scope?.source === 'manual'
+}
+
+function dealerSqlWhere(scope, start, end) {
+  return dealerDateFilters(scope, start, end).join(' AND ')
+}
+
+async function sqlRows(sql) {
+  let response
+  if (typeof domo?.data?.sql === 'function') {
+    response = await domo.data.sql(DATASET_ALIAS, sql)
+  } else {
+    response = await domo.post(`/sql/v1/${DATASET_ALIAS}`, sql, {
+      contentType: 'text/plain',
+      format: 'array-of-objects',
+    })
+  }
+  return normalizeDomoRows(response)
 }
 
 function buildQuery(parts) {
@@ -219,42 +203,33 @@ function pickMonthKey(row) {
 
 /**
  * Distinct dealers for the dropdown.
- * Pass host page/embed filter values so the list refreshes correctly even when
- * Domo does not re-scope /data/v1 automatically on filter change.
+ * Prefer SQL (ignores page filters) so the picker has the full catalog when
+ * the user clears to All Dealers. Fall back to /data/v1 if SQL is unavailable.
  */
-export async function fetchDealers(hostFilter = { names: [], codes: [] }) {
-  const parts = [
-    'fields=dealer_code,dealer_name',
-    'groupby=dealer_code,dealer_name',
-    'limit=10000',
-  ]
+export async function fetchDealers() {
+  return fetchDealerCatalog()
+}
 
-  const hostClause = buildHostDealerFilterClause(hostFilter)
-  if (hostClause) {
-    parts.push(`filter=${hostClause}`)
-  }
-
-  let rows = []
+/**
+ * Dealers visible under Domo's currently applied page/embed filters (/data/v1).
+ * Used by external embeds as a fallback lock when pfilters never arrive as events.
+ */
+export async function fetchPageScopedDealers() {
   try {
-    rows = await queryRows(parts)
+    const rows = await queryRows([
+      'fields=dealer_code,dealer_name',
+      'groupby=dealer_code,dealer_name',
+      'limit=10000',
+    ])
+    return mapDealerRows(rows)
   } catch (err) {
-    // IN syntax can vary by Domo version — fall back to unfiltered groupby.
-    if (hostClause) {
-      console.warn(
-        '[callsApi] host-filtered dealer query failed; retrying without explicit filter',
-        err,
-      )
-      rows = await queryRows([
-        'fields=dealer_code,dealer_name',
-        'groupby=dealer_code,dealer_name',
-        'limit=10000',
-      ])
-    } else {
-      throw err
-    }
+    console.warn('[callsApi] page-scoped dealer lookup failed', err)
+    return []
   }
+}
 
-  let dealers = rows
+function mapDealerRows(rows) {
+  const dealers = rows
     .map((row) => {
       const code = String(
         pickField(row, ['dealer_code', 'Dealer Code']) ?? '',
@@ -266,20 +241,6 @@ export async function fetchDealers(hostFilter = { names: [], codes: [] }) {
     })
     .filter((dealer) => dealer.name || dealer.code)
 
-  dealers = intersectDealersWithHost(dealers, hostFilter)
-
-  // If the API ignored host filters, seed options from the page/embed values.
-  if (
-    !dealers.length &&
-    (hostFilter.names?.length || hostFilter.codes?.length)
-  ) {
-    if (hostFilter.names?.length) {
-      dealers = hostFilter.names.map((name) => ({ code: '', name }))
-    } else {
-      dealers = hostFilter.codes.map((code) => ({ code, name: code }))
-    }
-  }
-
   dealers.sort((a, b) =>
     (a.name || a.code).localeCompare(b.name || b.code, undefined, {
       sensitivity: 'base',
@@ -287,6 +248,38 @@ export async function fetchDealers(hostFilter = { names: [], codes: [] }) {
   )
 
   return dealers
+}
+
+async function fetchDealerCatalog() {
+  try {
+    let response
+    if (typeof domo?.data?.sql === 'function') {
+      response = await domo.data.sql(
+        DATASET_ALIAS,
+        `SELECT dealer_code, dealer_name FROM ${DATASET_ALIAS} GROUP BY dealer_code, dealer_name`,
+      )
+    } else {
+      response = await domo.post(
+        `/sql/v1/${DATASET_ALIAS}`,
+        `SELECT dealer_code, dealer_name FROM ${DATASET_ALIAS} GROUP BY dealer_code, dealer_name`,
+        { contentType: 'text/plain', format: 'array-of-objects' },
+      )
+    }
+    const dealers = mapDealerRows(normalizeDomoRows(response))
+    if (dealers.length) return dealers
+  } catch (err) {
+    console.warn(
+      '[callsApi] SQL dealer catalog failed; falling back to /data/v1',
+      err,
+    )
+  }
+
+  const rows = await queryRows([
+    'fields=dealer_code,dealer_name',
+    'groupby=dealer_code,dealer_name',
+    'limit=10000',
+  ])
+  return mapDealerRows(rows)
 }
 
 /**
@@ -349,6 +342,19 @@ export async function fetchMonthBounds() {
  * KPI inputs from aggregated category + status counts (dealer + month range).
  */
 export async function fetchKpiAggregates(scope, start, end) {
+  if (shouldBypassPageFilters(scope)) {
+    const where = dealerSqlWhere(scope, start, end)
+    const [categoryRows, statusRows] = await Promise.all([
+      sqlRows(
+        `SELECT call_category, COUNT(ctm_id) AS ctm_id FROM ${DATASET_ALIAS} WHERE ${where} GROUP BY call_category`,
+      ),
+      sqlRows(
+        `SELECT call_status, COUNT(ctm_id) AS ctm_id, AVG(talk_time) AS talk_time FROM ${DATASET_ALIAS} WHERE ${where} GROUP BY call_status`,
+      ),
+    ])
+    return aggregatesFromRows(categoryRows, statusRows)
+  }
+
   const filters = dealerDateFilters(scope, start, end).join(',')
 
   const [categoryRows, statusRows] = await Promise.all([
@@ -369,6 +375,10 @@ export async function fetchKpiAggregates(scope, start, end) {
     ]),
   ])
 
+  return aggregatesFromRows(categoryRows, statusRows)
+}
+
+function aggregatesFromRows(categoryRows, statusRows) {
   const byCategory = new Map()
   for (const row of categoryRows) {
     const category = String(
@@ -436,8 +446,17 @@ export function computeKpisFromAggregates({ byCategory, byStatus }) {
  * renames dategrain fields in a way that breaks month-key parsing.
  */
 export async function fetchStackedVolume(scope, start, end) {
-  const filters = dealerDateFilters(scope, start, end).join(',')
   const monthKeys = monthsBetween(start, end)
+
+  if (shouldBypassPageFilters(scope)) {
+    const where = dealerSqlWhere(scope, start, end)
+    const fromYearMonth = await sqlRows(
+      `SELECT year_month, call_category, COUNT(ctm_id) AS ctm_id FROM ${DATASET_ALIAS} WHERE ${where} GROUP BY year_month, call_category`,
+    )
+    return rowsToStackedChart(fromYearMonth, monthKeys)
+  }
+
+  const filters = dealerDateFilters(scope, start, end).join(',')
 
   const fromYearMonth = await queryRows([
     'fields=year_month,call_category',
@@ -556,8 +575,7 @@ function buildChartFromBuckets(byMonth, monthKeys, categoryTotals) {
  * Raw call log rows for dealer + day range (hard capped).
  */
 export async function fetchCallLog(scope, start, end) {
-  const filters = dealerDateFilters(scope, start, end).join(',')
-  const fields = [
+  const fieldList = [
     'ctm_id',
     'call_datetime',
     'contact_name',
@@ -568,14 +586,23 @@ export async function fetchCallLog(scope, start, end) {
     'summary',
     'call_status',
     'call_category',
-  ].join(',')
+  ]
 
-  const rows = await queryRows([
-    `fields=${fields}`,
-    `filter=${filters}`,
-    'orderby=call_datetime descending',
-    `limit=${LOG_LIMIT}`,
-  ])
+  let rows
+  if (shouldBypassPageFilters(scope)) {
+    const where = dealerSqlWhere(scope, start, end)
+    rows = await sqlRows(
+      `SELECT ${fieldList.join(', ')} FROM ${DATASET_ALIAS} WHERE ${where} ORDER BY call_datetime DESC LIMIT ${LOG_LIMIT}`,
+    )
+  } else {
+    const filters = dealerDateFilters(scope, start, end).join(',')
+    rows = await queryRows([
+      `fields=${fieldList.join(',')}`,
+      `filter=${filters}`,
+      'orderby=call_datetime descending',
+      `limit=${LOG_LIMIT}`,
+    ])
+  }
 
   return rows.map((row, index) => {
     const id = String(pickField(row, ['ctm_id', 'CTM ID']) ?? `row-${index}`)

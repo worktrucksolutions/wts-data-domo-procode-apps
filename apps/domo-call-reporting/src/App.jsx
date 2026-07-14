@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CallLog from './components/CallLog'
 import KpiRow from './components/KpiRow'
 import PageHeader from './components/PageHeader'
@@ -19,14 +19,16 @@ import {
   fetchDealers,
   fetchKpiAggregates,
   fetchMonthBounds,
+  fetchPageScopedDealers,
   fetchStackedVolume,
 } from './lib/callsApi'
 import {
   displayDealerName,
-  extractDealerFilter,
+  isExternalEmbed,
   lockHint,
   resolveDealerScope,
   scopeKey,
+  shouldShowDealerSelect,
   subscribeCallsDataUpdated,
   subscribeHostFilters,
 } from './lib/pageFilters'
@@ -49,6 +51,7 @@ export default function App() {
   const [monthMax, setMonthMax] = useState(() => toMonthKey(TODAY))
 
   const [dealers, setDealers] = useState([])
+  const [pageScopedDealers, setPageScopedDealers] = useState([])
   const [dealersLoading, setDealersLoading] = useState(true)
   const [dealersError, setDealersError] = useState(null)
   const [hostDealerFilter, setHostDealerFilter] = useState({
@@ -56,6 +59,8 @@ export default function App() {
     codes: [],
   })
   const [manualScope, setManualScope] = useState(null)
+  const hasDealerCatalogRef = useRef(false)
+  const externalEmbed = useMemo(() => isExternalEmbed(), [])
 
   const [kpis, setKpis] = useState(EMPTY_KPIS)
   const [chart, setChart] = useState(EMPTY_CHART)
@@ -82,38 +87,55 @@ export default function App() {
         names: hostDealerFilter.names,
         codes: hostDealerFilter.codes,
         dealers,
-        dealersLoading,
+        pageScopedDealers,
+        externalEmbed,
       }),
-    [hostDealerFilter, dealers, dealersLoading],
+    [hostDealerFilter, dealers, pageScopedDealers, externalEmbed],
   )
 
   const activeScope = autoScope?.locked ? autoScope : manualScope || autoScope
-  const hasScope = Boolean(scopeKey(activeScope))
+  const activeScopeKey = scopeKey(activeScope)
+  const hasScope = Boolean(activeScopeKey)
   const dealerLocked = Boolean(autoScope?.locked)
+  // Hidden by default; only appear when a dealer must be chosen (or page
+  // dealer_name keeps the control). Prevents flash during slow embed resolve.
+  const hideDealerSelect = !shouldShowDealerSelect({
+    dealersLoading,
+    dealers,
+    autoScope,
+    hostFilter: hostDealerFilter,
+    externalEmbed,
+  })
   const selectedDealerKey =
     activeScope?.dealerCode || activeScope?.dealerName || ''
   const selectedDealerLabel = displayDealerName(activeScope, dealers)
 
-  const loadDealers = useCallback((hostFilter) => {
+  const loadDealers = useCallback((options = {}) => {
+    const soft = Boolean(options.soft) || hasDealerCatalogRef.current
     let cancelled = false
-    setDealersLoading(true)
-    setDealersError(null)
-    // Clear stale options immediately so a prior single dealer cannot stick.
-    setDealers([])
+    if (!soft) {
+      setDealersLoading(true)
+      setDealersError(null)
+    }
 
-    fetchDealers(hostFilter)
-      .then((list) => {
+    Promise.all([fetchDealers(), fetchPageScopedDealers()])
+      .then(([catalog, scoped]) => {
         if (cancelled) return
-        setDealers(list)
+        hasDealerCatalogRef.current = true
+        setDealers(catalog)
+        setPageScopedDealers(scoped)
       })
       .catch((err) => {
         if (cancelled) return
         console.error(err)
-        setDealersError(err?.message || 'Failed to load dealers')
-        setDealers([])
+        if (!soft) {
+          setDealersError(err?.message || 'Failed to load dealers')
+          setDealers([])
+          setPageScopedDealers([])
+        }
       })
       .finally(() => {
-        if (!cancelled) setDealersLoading(false)
+        if (!cancelled && !soft) setDealersLoading(false)
       })
 
     return () => {
@@ -123,8 +145,14 @@ export default function App() {
 
   useEffect(() => {
     const unsubscribe = subscribeHostFilters((filters) => {
-      setHostDealerFilter(extractDealerFilter(filters))
-      setManualScope(null)
+      setHostDealerFilter(filters)
+      // Only drop a manual pick when Domo re-applies a dealer host filter.
+      // Clearing to All Dealers sends [] — keep the user's dropdown selection.
+      const hostLocksDealer =
+        filters.codes.length === 1 || filters.names.length === 1
+      if (hostLocksDealer) {
+        setManualScope(null)
+      }
     })
     return unsubscribe
   }, [])
@@ -151,17 +179,21 @@ export default function App() {
     }
   }, [])
 
-  // Re-fetch dealers whenever page/embed dealer filters change (including clear).
+  // Load / soft-refresh dealer catalog when host filters change.
   useEffect(() => {
-    return loadDealers(hostDealerFilter)
-  }, [hostDealerFilter, loadDealers])
+    return loadDealers()
+  }, [
+    hostDealerFilter.names.join('|'),
+    hostDealerFilter.codes.join('|'),
+    loadDealers,
+  ])
 
   useEffect(() => {
     const unsubscribe = subscribeCallsDataUpdated(() => {
-      loadDealers(hostDealerFilter)
+      loadDealers({ soft: true })
     })
     return unsubscribe
-  }, [hostDealerFilter, loadDealers])
+  }, [loadDealers])
 
   // Drop manual selection if it is no longer in the visible dealer list.
   useEffect(() => {
@@ -241,7 +273,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [hasScope, activeScope, monthWindow.start, monthWindow.end])
+  }, [hasScope, activeScopeKey, activeScope, monthWindow.start, monthWindow.end])
 
   useEffect(() => {
     if (!hasScope) {
@@ -273,7 +305,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [hasScope, activeScope, dayWindow.start, dayWindow.end])
+  }, [hasScope, activeScopeKey, activeScope, dayWindow.start, dayWindow.end])
 
   function handleFromMonthChange(value) {
     const next = clampMonthKey(value, monthMin, monthMax)
@@ -329,7 +361,8 @@ export default function App() {
           dealersLoading={dealersLoading}
           dealersError={dealersError}
           dealerLocked={dealerLocked}
-          lockHint={lockHint(autoScope?.source)}
+          lockHint={hideDealerSelect ? '' : lockHint(autoScope?.source)}
+          hideDealerSelect={hideDealerSelect}
           hasScope={hasScope}
         />
 

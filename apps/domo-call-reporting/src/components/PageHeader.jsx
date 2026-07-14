@@ -18,6 +18,7 @@ export default function PageHeader({
   dealersError,
   dealerLocked,
   lockHint: lockHintText,
+  hideDealerSelect = false,
   hasScope,
 }) {
   const selectValue = (() => {
@@ -34,66 +35,64 @@ export default function PageHeader({
     <header className="mb-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="mb-2 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            Call Tracking · Trailing 12 Months
-          </p>
           <h1 className="mb-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Call Volume by Category
+            Call Reporting
           </h1>
           <p className="max-w-3xl text-sm text-muted sm:text-base">
-            Select a dealer to load KPIs, monthly volume, and the call log. Click
-            any legend item to highlight that series in the chart.
+            Monthly call reporting KPIs, monthly volume by category, and call log.
           </p>
         </div>
 
-        <label className="flex w-full max-w-xs flex-col gap-1 text-xs font-semibold tracking-wide text-muted uppercase sm:ml-auto">
-          Dealer
-          <select
-            value={selectValue}
-            onChange={(event) => onDealerChange(event.target.value)}
-            disabled={
-              dealerLocked ||
-              dealersLoading ||
-              Boolean(dealersError) ||
-              dealers.length === 0
-            }
-            className="rounded-md border border-border bg-white px-3 py-2 text-sm font-medium normal-case text-ink shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <option value="">
-              {dealersLoading ? 'Loading dealers…' : 'Select a dealer'}
-            </option>
-            {dealers.map((dealer) => {
-              const value = dealer.code || dealer.name
-              return (
-                <option key={value} value={value}>
-                  {dealer.name || dealer.code}
-                </option>
-              )
-            })}
-            {dealerLocked &&
-            selectedDealerLabel &&
-            !dealers.some(
-              (dealer) =>
-                dealer.code === selectValue ||
-                dealer.name.toLowerCase() ===
-                  selectedDealerLabel.toLowerCase(),
-            ) ? (
-              <option value={selectValue || selectedDealerLabel}>
-                {selectedDealerLabel}
+        {hideDealerSelect ? null : (
+          <label className="flex w-full max-w-xs flex-col gap-1 text-xs font-semibold tracking-wide text-muted uppercase sm:ml-auto">
+            Dealer
+            <select
+              value={selectValue}
+              onChange={(event) => onDealerChange(event.target.value)}
+              disabled={
+                dealerLocked ||
+                dealersLoading ||
+                Boolean(dealersError) ||
+                dealers.length === 0
+              }
+              className="rounded-md border border-border bg-white px-3 py-2 text-sm font-medium normal-case text-ink shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <option value="">
+                {dealersLoading ? 'Loading dealers…' : 'Select a dealer'}
               </option>
+              {dealers.map((dealer) => {
+                const value = dealer.code || dealer.name
+                return (
+                  <option key={value} value={value}>
+                    {dealer.name || dealer.code}
+                  </option>
+                )
+              })}
+              {dealerLocked &&
+              selectedDealerLabel &&
+              !dealers.some(
+                (dealer) =>
+                  dealer.code === selectValue ||
+                  dealer.name.toLowerCase() ===
+                    selectedDealerLabel.toLowerCase(),
+              ) ? (
+                <option value={selectValue || selectedDealerLabel}>
+                  {selectedDealerLabel}
+                </option>
+              ) : null}
+            </select>
+            {lockHintText ? (
+              <span className="normal-case font-medium text-muted">
+                {lockHintText}
+              </span>
             ) : null}
-          </select>
-          {lockHintText ? (
-            <span className="normal-case font-medium text-muted">
-              {lockHintText}
-            </span>
-          ) : null}
-          {dealersError ? (
-            <span className="normal-case font-medium text-red-600">
-              {dealersError}
-            </span>
-          ) : null}
-        </label>
+            {dealersError ? (
+              <span className="normal-case font-medium text-red-600">
+                {dealersError}
+              </span>
+            ) : null}
+          </label>
+        )}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">

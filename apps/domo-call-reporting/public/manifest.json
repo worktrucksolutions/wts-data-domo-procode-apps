@@ -1,6 +1,6 @@
 {
   "name": "domo-call-reporting",
-  "version": "0.0.11",
+  "version": "0.0.20",
   "description": "Dealer-scoped call reporting dashboard with KPIs, stacked volume, and call log",
   "size": {
     "width": 6,
