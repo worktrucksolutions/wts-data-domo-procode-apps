@@ -1,0 +1,134 @@
+{
+  "name": "domo-call-reporting-v2",
+  "version": "0.0.1",
+  "description": "Dealer-scoped call reporting dashboard with KPIs, stacked volume, and call log (Title Case dataset)",
+  "size": {
+    "width": 6,
+    "height": 4
+  },
+  "fullpage": true,
+  "datasetsMapping": [
+    {
+      "dataSetId": "aaa0438d-bcc3-45f3-90aa-9dc07c3e80b5",
+      "alias": "calls",
+      "fields": [
+        {
+          "alias": "ctm_id",
+          "columnName": "CTM ID"
+        },
+        {
+          "alias": "dealer_numeric_id",
+          "columnName": "Dealer Numeric ID"
+        },
+        {
+          "alias": "call_datetime",
+          "columnName": "CalledAt"
+        },
+        {
+          "alias": "dealer_name",
+          "columnName": "Dealer Name"
+        },
+        {
+          "alias": "lead_source",
+          "columnName": "Lead Source"
+        },
+        {
+          "alias": "dealer_id",
+          "columnName": "Dealer ID"
+        },
+        {
+          "alias": "contact_name",
+          "columnName": "Contact Name"
+        },
+        {
+          "alias": "contact_phone",
+          "columnName": "Contact Phone"
+        },
+        {
+          "alias": "duration",
+          "columnName": "Duration"
+        },
+        {
+          "alias": "ring_time",
+          "columnName": "Ring Time"
+        },
+        {
+          "alias": "hold_time",
+          "columnName": "Hold Time"
+        },
+        {
+          "alias": "talk_time",
+          "columnName": "Talk Time"
+        },
+        {
+          "alias": "audio_url",
+          "columnName": "Audio"
+        },
+        {
+          "alias": "transcription_url",
+          "columnName": "Transcription"
+        },
+        {
+          "alias": "call_status",
+          "columnName": "Call Status"
+        },
+        {
+          "alias": "dealer_code",
+          "columnName": "Dealer Code"
+        },
+        {
+          "alias": "summary",
+          "columnName": "Summary"
+        },
+        {
+          "alias": "contact_city",
+          "columnName": "Contact City"
+        },
+        {
+          "alias": "call_category_reason",
+          "columnName": "Call Category Reason"
+        },
+        {
+          "alias": "contact_state",
+          "columnName": "Contact State"
+        },
+        {
+          "alias": "tracking_number",
+          "columnName": "Tracking Number Formatted"
+        },
+        {
+          "alias": "call_category",
+          "columnName": "Call Category"
+        },
+        {
+          "alias": "months_ago",
+          "columnName": "Months Ago"
+        },
+        {
+          "alias": "year_month",
+          "columnName": "Year Month"
+        },
+        {
+          "alias": "days_ago",
+          "columnName": "Day Ago"
+        },
+        {
+          "alias": "package",
+          "columnName": "Base Package Mapped"
+        }
+      ]
+    }
+  ],
+  "ignore": [
+    "**/*.md",
+    "README.md",
+    "node_modules/**",
+    "src/**",
+    "scripts/**",
+    "vite.config.js",
+    "package.json",
+    "package-lock.json",
+    ".tmp/**"
+  ],
+  "fileName": "manifest.json"
+}
