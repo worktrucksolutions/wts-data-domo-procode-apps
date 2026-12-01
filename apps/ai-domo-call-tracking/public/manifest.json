@@ -1,0 +1,223 @@
+{
+  "name": "ai-domo-call-tracking",
+  "version": "0.0.2",
+  "description": "Dealer-scoped call tracking dashboard with KPIs, stacked volume, and call log (Lead DateTime UTC dataset)",
+  "size": {
+    "width": 6,
+    "height": 4
+  },
+  "fullpage": true,
+  "datasetsMapping": [
+    {
+      "dataSetId": "c6ee2869-8010-4b01-87af-4c9e2e218559",
+      "alias": "calls",
+      "fields": [
+        {
+          "alias": "CSM",
+          "columnName": "CSM"
+        },
+        {
+          "alias": "Called_At",
+          "columnName": "Called At"
+        },
+        {
+          "alias": "Year_Month",
+          "columnName": "Year Month"
+        },
+        {
+          "alias": "Contact_Name",
+          "columnName": "Contact Name"
+        },
+        {
+          "alias": "Contact_Phone",
+          "columnName": "Contact Phone"
+        },
+        {
+          "alias": "Contact_City",
+          "columnName": "Contact City"
+        },
+        {
+          "alias": "Dealer_Numeric_ID",
+          "columnName": "Dealer Numeric ID"
+        },
+        {
+          "alias": "Dealer_Code",
+          "columnName": "Dealer Code"
+        },
+        {
+          "alias": "AddOns",
+          "columnName": "AddOns"
+        },
+        {
+          "alias": "CTM_ID",
+          "columnName": "CTM ID"
+        },
+        {
+          "alias": "Dealer_Name",
+          "columnName": "Dealer Name"
+        },
+        {
+          "alias": "Lead_Source",
+          "columnName": "Lead Source"
+        },
+        {
+          "alias": "Base_Package_Mapped",
+          "columnName": "Base Package Mapped"
+        },
+        {
+          "alias": "Contact_State",
+          "columnName": "Contact State"
+        },
+        {
+          "alias": "Package_Type",
+          "columnName": "Package Type"
+        },
+        {
+          "alias": "Duration",
+          "columnName": "Duration"
+        },
+        {
+          "alias": "Account_Segment",
+          "columnName": "Account Segment"
+        },
+        {
+          "alias": "Ring_Time",
+          "columnName": "Ring Time"
+        },
+        {
+          "alias": "Program_Dealer",
+          "columnName": "Program Dealer"
+        },
+        {
+          "alias": "Hold_Time",
+          "columnName": "Hold Time"
+        },
+        {
+          "alias": "Tier_One",
+          "columnName": "Tier One"
+        },
+        {
+          "alias": "Talk_Time",
+          "columnName": "Talk Time"
+        },
+        {
+          "alias": "Dealer_OEM_Group",
+          "columnName": "Dealer OEM Group"
+        },
+        {
+          "alias": "Dealer_Size",
+          "columnName": "Dealer Size"
+        },
+        {
+          "alias": "Deal_Stage",
+          "columnName": "Deal Stage"
+        },
+        {
+          "alias": "Call_Status",
+          "columnName": "Call Status"
+        },
+        {
+          "alias": "Dealer_Size_Onlot_Range",
+          "columnName": "Dealer Size Onlot Range"
+        },
+        {
+          "alias": "Date_Live",
+          "columnName": "Date Live"
+        },
+        {
+          "alias": "Dealer_Metro",
+          "columnName": "Dealer Metro"
+        },
+        {
+          "alias": "Dealer_Type",
+          "columnName": "Dealer Type"
+        },
+        {
+          "alias": "Summary",
+          "columnName": "Summary"
+        },
+        {
+          "alias": "OEM_Rep",
+          "columnName": "OEM Rep"
+        },
+        {
+          "alias": "Call_Category",
+          "columnName": "Call Category"
+        },
+        {
+          "alias": "OEM_Mgr",
+          "columnName": "OEM Mgr"
+        },
+        {
+          "alias": "Call_Category_Reason",
+          "columnName": "Call Category Reason"
+        },
+        {
+          "alias": "OEM_Region",
+          "columnName": "OEM Region"
+        },
+        {
+          "alias": "Is_Problem_Call",
+          "columnName": "Is Problem Call"
+        },
+        {
+          "alias": "Is_Live_Dealer",
+          "columnName": "Is Live Dealer"
+        },
+        {
+          "alias": "Is_Missed_Opportunity",
+          "columnName": "Is Missed Opportunity"
+        },
+        {
+          "alias": "Active",
+          "columnName": "Active"
+        },
+        {
+          "alias": "Is_Sales_Lead",
+          "columnName": "Is Sales Lead"
+        },
+        {
+          "alias": "Dealer_OEM",
+          "columnName": "Dealer OEM"
+        },
+        {
+          "alias": "Is_High_Value_Call",
+          "columnName": "Is High Value Call"
+        },
+        {
+          "alias": "Is_Unanswered_or_Mailbox_full",
+          "columnName": "Is Unanswered or Mailbox full"
+        },
+        {
+          "alias": "Is_Relationship_Call",
+          "columnName": "Is Relationship Call"
+        },
+        {
+          "alias": "Is_Lead",
+          "columnName": "Is Lead"
+        },
+        {
+          "alias": "Tracking_Number_Formatted",
+          "columnName": "Tracking Number Formatted"
+        },
+        {
+          "alias": "Dealer_Details_Join_Key",
+          "columnName": "Dealer Details Join Key"
+        }
+      ]
+    }
+  ],
+  "ignore": [
+    "**/*.md",
+    "README.md",
+    "node_modules/**",
+    "src/**",
+    "scripts/**",
+    "vite.config.js",
+    "package.json",
+    "package-lock.json",
+    ".tmp/**"
+  ],
+  "fileName": "manifest.json",
+  "id": "5ecff48a-bb5f-4de8-9f06-0d4f90d8a6d5"
+}
