@@ -19,7 +19,7 @@ For deep patterns, load project skills under `.cursor/skills/`:
 - Each app lives under `apps/<app-name>/` with its own `manifest.json` (Vite apps: `public/manifest.json` → `dist/`)
 - Bump **`manifest.json` version** before publish to retain prior versions
 - After first `domo publish`, persist `id` in source manifest
-- Set `proxyId` to the domoapps app-instance UUID for local data/AppDB/Workflows/Code Engine. Never the numeric card ID from `/kpis/details/{id}`, which the proxy rejects. Find it in the app iframe's `name` (`appFrame-<UUID-A>-<UUID-B>`); see `docs/GETTING-STARTED.md` section 6. Keep `proxyId` local: don't commit it
+- Set `proxyId` to the domoapps app-instance UUID for local data/AppDB/Workflows/Code Engine. Never the numeric card ID from `/kpis/details/{id}`, which the proxy rejects. Find it in the app iframe's `name` (`appFrame-<UUID-A>-<UUID-B>`); see `docs/GETTING-STARTED.md` section 6. Keep it out of git: set `DOMO_PROXY_ID` in the app's git-ignored `.env.local` (copy `.env.example`), not in `public/manifest.json`. `domo-call-reporting-v2` reads it and overrides the manifest; other apps still read `proxyId` from the manifest until their `vite.config.js` is updated the same way
 
 ## manifest.json
 
@@ -57,7 +57,7 @@ npm run dev            # Vite dev server at http://localhost:5173, runs in the f
 
 - Run `npm run dev` as a background/long-running process. It doesn't exit on its own.
 - Before restarting, free the port: `Get-NetTCPConnection -LocalPort 5173 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`
-- Data needs `proxyId` in `public/manifest.json` (see the rule above). A 400 with an empty body from `/data/v1/<alias>` almost always means the proxyId is wrong or the instance doesn't have the dataset mapped.
+- Data needs a `proxyId`: `DOMO_PROXY_ID` in `.env.local` (see the rule above). A 400 with an empty body from `/data/v1/<alias>` almost always means the proxyId is wrong or the instance doesn't have the dataset mapped.
 - Without `proxyId`, the plugin makes a temporary instance from `manifest.id`. Its data calls returned 400 in our test, so use it only for non-data debugging.
 
 Apps without the plugin (for example `html-table-brick`) use `domo dev` instead.

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { Proxy } from '@domoinc/ryuu-proxy'
@@ -10,13 +10,16 @@ import { resolveManifestForProxy } from './scripts/resolve-manifest.mjs'
  * proxyId must be a domoapps UUID (iframe subdomain), not the numeric card id.
  * See https://github.com/DomoApps/ryuu-proxy#getting-a-proxyid-advanced
  */
-function domoRyuuProxy() {
+function domoRyuuProxy(localProxyId) {
   let proxyPromise
 
   return {
     name: 'domo-ryuu-proxy',
     async configureServer(server) {
-      proxyPromise = resolveManifestForProxy(manifest)
+      proxyPromise = resolveManifestForProxy({
+        ...manifest,
+        proxyId: localProxyId || manifest.proxyId,
+      })
         .then((resolved) => new Proxy({ manifest: resolved }))
         .catch((err) => {
           console.error('[domo-ryuu-proxy] failed to start:', err.message)
@@ -75,9 +78,13 @@ function domoRyuuProxy() {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), domoRyuuProxy()],
-  // One React copy for the app and @wts/domo-ui, or hooks break.
-  resolve: { dedupe: ['react', 'react-dom'] },
-  base: './',
+export default defineConfig(({ mode }) => {
+  // DOMO_PROXY_ID lives in the git-ignored .env.local so it stays out of the manifest.
+  const env = loadEnv(mode, process.cwd(), '')
+  return {
+    plugins: [react(), tailwindcss(), domoRyuuProxy(env.DOMO_PROXY_ID)],
+    // One React copy for the app and @wts/domo-ui, or hooks break.
+    resolve: { dedupe: ['react', 'react-dom'] },
+    base: './',
+  }
 })

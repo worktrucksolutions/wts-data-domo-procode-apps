@@ -38,7 +38,7 @@ Load this skill when building or publishing a React Pro Code app in this monorep
 - After first `domo publish`, persist design `id` in source `public/manifest.json`.
 - Bump **`manifest.json` `version`** before republish when you want version history (`package.json` version is unrelated).
 - `ignore` must exclude `src/**` and `node_modules/**` so only built `dist/` assets ship.
-- Local ryuu-proxy needs a UUID **`proxyId`** (the domoapps app-instance UUID), not the numeric card ID from `/kpis/details/{id}`. Find it in the app iframe's `name` attribute (`appFrame-<UUID-A>-<UUID-B>`). Both UUIDs appear there; for `domo-call-reporting-v2` card `1075833125`, `UUID-A` returned data and was used. Verify by calling the dev server's `/data/v1/<alias>?limit=1` and expecting 200 with a `columns` array. Keep `proxyId` local: don't commit it, and stage only the other manifest hunks.
+- Local ryuu-proxy needs a UUID **`proxyId`** (the domoapps app-instance UUID), not the numeric card ID from `/kpis/details/{id}`. Find it in the app iframe's `name` attribute (`appFrame-<UUID-A>-<UUID-B>`). Both UUIDs appear there; for `domo-call-reporting-v2` card `1075833125`, `UUID-A` returned data and was used. Verify by calling the dev server's `/data/v1/<alias>?limit=1` and expecting 200 with a `columns` array. Keep it out of git: put it in the app's git-ignored `.env.local` as `DOMO_PROXY_ID` (copy `.env.example`); `domo-call-reporting-v2`'s `vite.config.js` reads it and overrides the manifest. Never commit it in `public/manifest.json`, and don't ship it in a published manifest.
 - Without `proxyId`, the plugin creates a temporary instance from `manifest.id`. Its data calls returned 400 in our test. Don't use it for data.
 
 ## Local dev (Vite + ryuu-proxy)

@@ -96,14 +96,13 @@ domo publish
 
 1. Open the live card in Domo (`/kpis/details/{cardId}`) and open browser devtools
 2. Find the app `<iframe>` in the Elements panel. Its `name` attribute looks like `appFrame-<UUID-A>-<UUID-B>`
-3. Set `proxyId` in `public/manifest.json` (or `manifest.json` for non-Vite apps) to one of the UUIDs and test it:
+3. Set it to one of the UUIDs and test it. Prefer the git-ignored env file so it never lands in a commit or a published manifest. Copy `.env.example` to `.env.local` in the app folder:
 
-```json
-{
-  "id": "your-design-id",
-  "proxyId": "UUID-A"
-}
 ```
+DOMO_PROXY_ID=UUID-A
+```
+
+`domo-call-reporting-v2` reads `DOMO_PROXY_ID` in `vite.config.js` and uses it over the manifest. Apps whose `vite.config.js` doesn't read it yet still take `"proxyId": "UUID-A"` from the manifest (next to `"id"`); don't commit that.
 
 4. Restart the dev server, then check the proxy directly. Use your dataset alias from `datasetsMapping`:
 

@@ -39,7 +39,7 @@ The month pickers come from the shared `@wts/domo-ui` package (`shared/ui`).
 
 Dev server: `http://localhost:5173`. It runs in the foreground, so run it as a background process.
 
-Data calls need `proxyId` in `public/manifest.json`, set to the app-instance UUID from the live card's iframe (`name="appFrame-<UUID-A>-<UUID-B>"`). Use `UUID-A` for the Call Reporting v2 card (`1075833125`). Do not use the numeric card ID. Check with `/data/v1/calls?limit=1`, which should return 200. Without `proxyId`, the plugin creates a temporary instance from the design `id`, and its data calls return 400.
+Data calls need the app-instance UUID from the live card's iframe (`name="appFrame-<UUID-A>-<UUID-B>"`). Use `UUID-A` for the Call Reporting v2 card (`1075833125`). Do not use the numeric card ID. Copy `.env.example` to `.env.local` (git-ignored) and set `DOMO_PROXY_ID=<UUID-A>`; `vite.config.js` reads it. Keep it out of `public/manifest.json`, which is published. Check with `/data/v1/calls?limit=1`, which should return 200. Without `proxyId`, the plugin creates a temporary instance from the design `id`, and its data calls return 400.
 
 Before restarting, free port 5173: `Get-NetTCPConnection -LocalPort 5173 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`.
 
