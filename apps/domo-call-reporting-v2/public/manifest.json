@@ -131,5 +131,6 @@
     ".tmp/**"
   ],
   "fileName": "manifest.json",
-  "id": "e1ff0c97-3266-4e9d-a35d-63d4e9778da9"
+  "id": "e1ff0c97-3266-4e9d-a35d-63d4e9778da9",
+  "proxyId": "aa1e3eee-204f-4cb3-ad1b-b603757b3eed"
 }
