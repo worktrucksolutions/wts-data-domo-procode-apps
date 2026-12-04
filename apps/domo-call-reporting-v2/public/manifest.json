@@ -130,5 +130,6 @@
     "package-lock.json",
     ".tmp/**"
   ],
-  "fileName": "manifest.json"
+  "fileName": "manifest.json",
+  "id": "e1ff0c97-3266-4e9d-a35d-63d4e9778da9"
 }
