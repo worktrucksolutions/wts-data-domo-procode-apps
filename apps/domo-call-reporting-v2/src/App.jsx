@@ -6,6 +6,7 @@ import VolumeChart from './components/VolumeChart'
 import {
   formatDayInput,
   getTrailing12Range,
+  isMonthKey,
   parseDayInput,
   resolveDayRange,
   resolveMonthRange,
@@ -308,6 +309,7 @@ export default function App() {
   }, [hasScope, activeScopeKey, activeScope, dayWindow.start, dayWindow.end])
 
   function handleFromMonthChange(value) {
+    if (!isMonthKey(value)) return
     const next = clampMonthKey(value, monthMin, monthMax)
     setFromMonth(next)
     // Allow single-month ranges: if From moves past To, pull To along.
@@ -315,6 +317,7 @@ export default function App() {
   }
 
   function handleToMonthChange(value) {
+    if (!isMonthKey(value)) return
     const next = clampMonthKey(value, monthMin, monthMax)
     setToMonth(next)
     // Allow single-month ranges: if To moves before From, pull From along.

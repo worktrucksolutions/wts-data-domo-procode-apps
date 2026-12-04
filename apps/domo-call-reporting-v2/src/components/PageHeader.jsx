@@ -1,4 +1,5 @@
 import { formatRangeLabel } from '../lib/dateRange'
+import MonthGrid from './MonthGrid'
 
 export default function PageHeader({
   fromMonth,
@@ -96,30 +97,22 @@ export default function PageHeader({
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs font-semibold tracking-wide text-muted uppercase">
-          From
-          <input
-            type="month"
-            value={fromMonth}
-            onChange={(event) => onFromMonthChange(event.target.value)}
-            min={monthMin}
-            max={monthMax}
-            disabled={!hasScope}
-            className="rounded-md border border-border bg-white px-3 py-2 text-sm font-medium normal-case text-ink shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold tracking-wide text-muted uppercase">
-          To
-          <input
-            type="month"
-            value={toMonth}
-            onChange={(event) => onToMonthChange(event.target.value)}
-            min={monthMin}
-            max={monthMax}
-            disabled={!hasScope}
-            className="rounded-md border border-border bg-white px-3 py-2 text-sm font-medium normal-case text-ink shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
-          />
-        </label>
+        <MonthGrid
+          label="From"
+          value={fromMonth}
+          min={monthMin}
+          max={monthMax}
+          onChange={onFromMonthChange}
+          disabled={!hasScope}
+        />
+        <MonthGrid
+          label="To"
+          value={toMonth}
+          min={monthMin}
+          max={monthMax}
+          onChange={onToMonthChange}
+          disabled={!hasScope}
+        />
         <p className="pb-2 text-sm text-muted">
           {hasScope
             ? `${formatRangeLabel(rangeStart, rangeEnd)} · ${callCount.toLocaleString()} calls`

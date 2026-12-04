@@ -1,4 +1,4 @@
-const MONTH_SHORT = [
+export const MONTH_SHORT = [
   'Jan',
   'Feb',
   'Mar',
@@ -57,6 +57,11 @@ export function getTrailing12Range(today = new Date()) {
 
 export function toMonthKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** True only for a well-formed `YYYY-MM` key (month 01-12). */
+export function isMonthKey(value) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 }
 
 export function parseMonthKey(key) {
