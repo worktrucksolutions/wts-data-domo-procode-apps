@@ -1,32 +1,4 @@
-export const MONTH_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
-
-const MONTH_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
+import { MONTH_LONG, MONTH_SHORT, parseMonthKey } from '@wts/domo-ui'
 
 export function startOfDay(date) {
   const next = new Date(date)
@@ -57,21 +29,6 @@ export function getTrailing12Range(today = new Date()) {
 
 export function toMonthKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-}
-
-/** True only for a well-formed `YYYY-MM` key (month 01-12). */
-export function isMonthKey(value) {
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
-}
-
-export function parseMonthKey(key) {
-  const [year, month] = key.split('-').map(Number)
-  return new Date(year, month - 1, 1)
-}
-
-export function formatMonthKey(key) {
-  const date = parseMonthKey(key)
-  return `${MONTH_LONG[date.getMonth()]} ${date.getFullYear()}`
 }
 
 export function formatMonthAxis(key) {

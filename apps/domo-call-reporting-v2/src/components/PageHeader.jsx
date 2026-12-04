@@ -1,5 +1,5 @@
 import { formatRangeLabel } from '../lib/dateRange'
-import MonthGrid from './MonthGrid'
+import { MonthGrid } from '@wts/domo-ui'
 
 export default function PageHeader({
   fromMonth,

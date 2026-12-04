@@ -1,0 +1,20 @@
+{
+  "name": "@wts/domo-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared UI components for WTS Domo Pro Code apps (source-only; the consuming app's Vite build compiles it).",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

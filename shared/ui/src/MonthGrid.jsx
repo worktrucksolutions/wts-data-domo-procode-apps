@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MONTH_SHORT, formatMonthKey, parseMonthKey } from '../lib/dateRange'
+import { MONTH_SHORT, formatMonthKey, parseMonthKey, shiftMonthKey } from './month.js'
 
 function keyFor(year, monthIndex) {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}`
@@ -21,12 +21,21 @@ function CalendarIcon() {
   )
 }
 
-/** Month-grid popover (year arrows + 12 month buttons); out-of-range months are disabled. */
+/**
+ * Month-grid popover. Controlled: `value`, `min`, `max` are `YYYY-MM` keys and
+ * `onChange` only ever receives a key inside `min`..`max`.
+ *
+ * Keyboard: Arrow keys move one month (left/right) or one row (up/down),
+ * PageUp/PageDown move a year, Home/End jump to the start/end of the year,
+ * Escape closes. Needs the theme tokens listed in the package README.
+ */
 export default function MonthGrid({ label, value, min, max, onChange, disabled }) {
   const [open, setOpen] = useState(false)
   const [viewYear, setViewYear] = useState(() => parseMonthKey(value).getFullYear())
+  const [focusTarget, setFocusTarget] = useState(null)
   const rootRef = useRef(null)
   const triggerRef = useRef(null)
+  const gridRef = useRef(null)
   const minYear = parseMonthKey(min).getFullYear()
   const maxYear = parseMonthKey(max).getFullYear()
 
@@ -52,8 +61,18 @@ export default function MonthGrid({ label, value, min, max, onChange, disabled }
     if (disabled) setOpen(false)
   }, [disabled])
 
+  // Runs after the render that changed the visible year, so the target button exists.
+  useEffect(() => {
+    if (!open || !focusTarget) return
+    gridRef.current?.querySelector(`[data-month-index="${focusTarget.index}"]`)?.focus()
+  }, [open, focusTarget])
+
   function toggle() {
-    if (!open) setViewYear(parseMonthKey(value).getFullYear())
+    if (!open) {
+      const selected = parseMonthKey(value)
+      setViewYear(selected.getFullYear())
+      setFocusTarget({ index: selected.getMonth() })
+    }
     setOpen((current) => !current)
   }
 
@@ -63,12 +82,41 @@ export default function MonthGrid({ label, value, min, max, onChange, disabled }
     triggerRef.current?.focus()
   }
 
+  function handleGridKeyDown(event) {
+    const index = Number(event.target.dataset.monthIndex)
+    if (Number.isNaN(index)) return
+    const deltas = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -3,
+      ArrowDown: 3,
+      PageUp: -12,
+      PageDown: 12,
+      Home: -index,
+      End: 11 - index,
+    }
+    const delta = deltas[event.key]
+    if (delta === undefined) return
+    event.preventDefault()
+    const next = shiftMonthKey(keyFor(viewYear, index), delta, min, max)
+    setViewYear(Number(next.slice(0, 4)))
+    setFocusTarget({ index: Number(next.slice(5)) - 1 })
+  }
+
+  function handleBlur(event) {
+    // Close when focus tabs out of the control; a null relatedTarget (click on padding) keeps it open.
+    if (open && event.relatedTarget && !rootRef.current?.contains(event.relatedTarget)) {
+      setOpen(false)
+    }
+  }
+
   const arrowClass =
     'rounded-md px-2 py-1 text-sm font-semibold text-ink hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent'
 
   return (
     <div
       ref={rootRef}
+      onBlur={handleBlur}
       className="relative flex flex-col gap-1 text-xs font-semibold tracking-wide text-muted uppercase"
     >
       <span>{label}</span>
@@ -102,7 +150,9 @@ export default function MonthGrid({ label, value, min, max, onChange, disabled }
             >
               ‹
             </button>
-            <span className="font-semibold text-ink">{viewYear}</span>
+            <span aria-live="polite" className="font-semibold text-ink">
+              {viewYear}
+            </span>
             <button
               type="button"
               aria-label="Next year"
@@ -113,7 +163,11 @@ export default function MonthGrid({ label, value, min, max, onChange, disabled }
               ›
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-1">
+          <div
+            ref={gridRef}
+            onKeyDown={handleGridKeyDown}
+            className="grid grid-cols-3 gap-1"
+          >
             {MONTH_SHORT.map((name, monthIndex) => {
               const key = keyFor(viewYear, monthIndex)
               const outOfRange = key < min || key > max
@@ -122,6 +176,7 @@ export default function MonthGrid({ label, value, min, max, onChange, disabled }
                 <button
                   key={key}
                   type="button"
+                  data-month-index={monthIndex}
                   disabled={outOfRange}
                   aria-pressed={selected}
                   aria-label={formatMonthKey(key)}

@@ -77,5 +77,7 @@ function domoRyuuProxy() {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), domoRyuuProxy()],
+  // One React copy for the app and @wts/domo-ui, or hooks break.
+  resolve: { dedupe: ['react', 'react-dom'] },
   base: './',
 })

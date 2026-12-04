@@ -46,7 +46,7 @@ Load this skill when building or publishing a React Pro Code app in this monorep
 Reference implementation: `apps/domo-call-reporting-v2` (its `vite.config.js` has the proxy plugin and `scripts/resolve-manifest.mjs` is the proxyId resolver).
 
 1. `domo login` once per machine. Re-run if the dev server reports "No Domo CLI login found" or "Domo session expired".
-2. `npm install`, then `npm run dev`. The dev server runs in the foreground, so start it as a background process and don't wait for it to exit. It serves `http://localhost:5173`.
+2. `npm install` (at the **repo root** for workspace apps like `domo-call-reporting-v2`; inside the app folder for the others), then `npm run dev` from the app folder. The dev server runs in the foreground, so start it as a background process and don't wait for it to exit. It serves `http://localhost:5173`.
 3. Set `proxyId` (above), restart, and check `/data/v1/<alias>?limit=1`.
 4. To restart, free port 5173 first: `Get-NetTCPConnection -LocalPort 5173 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`.
 
@@ -91,7 +91,8 @@ Prefer light Domo-card UI; Vite `base: './'` for relative Domo asset paths.
 ### Inputs must work in Chrome, Firefox, and Safari
 
 - Never ship `<input type="month">`, `type="week"`, or `type="datetime-local"`. Firefox desktop and desktop Safari show an unvalidated text box and ignore `min`/`max`.
-- Use `type="date"`, a native `<select>`, or a custom picker. For months, copy `apps/domo-call-reporting-v2/src/components/MonthGrid.jsx` (month-grid popover, chosen in DATA-685; it disables out-of-range months and closes on Escape or outside click).
+- Use `type="date"`, a native `<select>`, or a custom picker. For months, import `MonthGrid` from `@wts/domo-ui` (`shared/ui`; month-grid popover chosen in DATA-685, with arrow-key navigation and out-of-range months disabled).
+- Shared components live in the `@wts/domo-ui` npm workspace package. To use it in another app: add the app to the root `package.json` `workspaces`, add `"@wts/domo-ui": "*"` to its dependencies, run `npm install` at the repo root, add `@source '../../../shared/ui/src'` to its CSS (Tailwind v4 skips node_modules), and set `resolve.dedupe: ['react', 'react-dom']` in `vite.config.js`. Full steps in `shared/ui/README.md`.
 - Validate input values in the change handler (months: `^\d{4}-(0[1-9]|1[0-2])$`) before using them in queries or `Date` parsing.
 - Check each input in Chrome, Firefox, and Safari before release.
 

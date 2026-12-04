@@ -18,13 +18,9 @@ Copy files into your app folder before publish, or reference during dev and add 
 
 ## Usage in bundled apps (Vite/Webpack)
 
-Import from a relative path:
+Shared React components live in `shared/ui` as the npm workspace package `@wts/domo-ui`. See [shared/ui/README.md](./ui/README.md) for how an app opts in.
 
-```typescript
-import { formatCurrency } from '../../shared/lib/format';
-```
-
-Ensure your bundler resolves paths above the app root, or publish shared code as a local npm package.
+Avoid relative imports above the app root (`../../shared/...`): `react` resolves from the wrong folder, Vite blocks files outside the app root in dev, and Tailwind v4 does not scan them.
 
 ## Domo SDK
 

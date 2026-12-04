@@ -11,6 +11,7 @@
     "domo:publish": "vite build && domo publish -d dist"
   },
   "dependencies": {
+    "@wts/domo-ui": "*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "recharts": "^3.9.2",

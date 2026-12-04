@@ -39,7 +39,8 @@ Users are on Chrome, Firefox, and Safari (desktop and iOS), so UI must not depen
 
 - Do not use `<input type="month">`, `type="week"`, or `type="datetime-local"`. Firefox desktop and desktop Safari render them as plain, unvalidated text boxes, and `min`/`max` are ignored there. Confirm on caniuse and real browsers.
 - `<input type="date">` and `<select>` are safe on all of them.
-- For month selection use the month-grid popover in `apps/domo-call-reporting-v2/src/components/MonthGrid.jsx` (chosen in DATA-685) or a native `<select>` of the valid months.
+- For month selection use `MonthGrid` from the shared `@wts/domo-ui` package (`shared/ui`, chosen in DATA-685) or a native `<select>` of the valid months.
+- Shared components live in `shared/ui`. Add to the package instead of copying components between apps; see `shared/ui/README.md` for how an app opts in.
 - Validate the value in the change handler (for months: `^\d{4}-(0[1-9]|1[0-2])$`) before it reaches queries or date parsing. Never rely on `min`/`max` attributes alone.
 - Test every new input in Chrome, Firefox, and Safari before release.
 
@@ -49,7 +50,7 @@ Vite apps with the ryuu-proxy plugin (`vite.config.js` imports `@domoinc/ryuu-pr
 
 ```powershell
 cd apps/<app-name>
-npm install            # once; node_modules is git-ignored
+npm install            # once; node_modules is git-ignored. For npm-workspace apps (listed in the root package.json, e.g. domo-call-reporting-v2) run it at the REPO ROOT
 domo login             # once per machine; re-run if the dev server reports an expired session
 npm run dev            # Vite dev server at http://localhost:5173, runs in the foreground
 ```

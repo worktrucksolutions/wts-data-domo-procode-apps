@@ -69,7 +69,7 @@ Use Cursor + MCP to discover dataset IDs and column names, or find them in Domo 
 
 Two patterns, depending on the app:
 
-- **Vite apps with the ryuu-proxy plugin** (`vite.config.js` imports `@domoinc/ryuu-proxy`): `npm install`, then `npm run dev` → `http://localhost:5173`. Data queries go through the plugin, so they need `proxyId` (section 6). Current examples: `domo-call-reporting-v2`, `domo-call-reporting`, `react-charts`, `ai-domo-call-tracking`.
+- **Vite apps with the ryuu-proxy plugin** (`vite.config.js` imports `@domoinc/ryuu-proxy`): `npm install` (at the repo root for workspace apps such as `domo-call-reporting-v2`, which use the shared `@wts/domo-ui` package; inside the app folder otherwise), then `npm run dev` in the app folder → `http://localhost:5173`. Data queries go through the plugin, so they need `proxyId` (section 6). Current examples: `domo-call-reporting-v2`, `domo-call-reporting`, `react-charts`, `ai-domo-call-tracking`.
 - **Apps without the plugin** (for example `html-table-brick`, `"dev": "domo dev"`): `domo dev` → `http://localhost:3000`.
 
 - UI hot-reloads on file changes

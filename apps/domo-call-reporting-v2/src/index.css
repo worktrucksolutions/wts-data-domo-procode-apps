@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Tailwind skips node_modules, so scan the workspace package's classes explicitly. */
+@source '../../../shared/ui/src';
 
 @theme {
   --font-sans: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;

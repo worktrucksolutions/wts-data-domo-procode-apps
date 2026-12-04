@@ -1,0 +1,8 @@
+{
+  "name": "domo-procode-apps",
+  "private": true,
+  "workspaces": [
+    "shared/ui",
+    "apps/domo-call-reporting-v2"
+  ]
+}

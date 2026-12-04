@@ -29,11 +29,13 @@ Date filters and log timestamps use **`CalledAt`** (local). Month grain uses **`
 ## Local development
 
 ```powershell
-cd apps/domo-call-reporting-v2
 domo login
-npm install
+npm install          # at the repo root: this app is an npm workspace member
+cd apps/domo-call-reporting-v2
 npm run dev
 ```
+
+The month pickers come from the shared `@wts/domo-ui` package (`shared/ui`).
 
 Dev server: `http://localhost:5173`. It runs in the foreground, so run it as a background process.
 

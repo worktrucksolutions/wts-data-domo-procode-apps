@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isMonthKey } from '@wts/domo-ui'
 import CallLog from './components/CallLog'
 import KpiRow from './components/KpiRow'
 import PageHeader from './components/PageHeader'
@@ -6,7 +7,6 @@ import VolumeChart from './components/VolumeChart'
 import {
   formatDayInput,
   getTrailing12Range,
-  isMonthKey,
   parseDayInput,
   resolveDayRange,
   resolveMonthRange,
