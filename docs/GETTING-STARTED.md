@@ -67,13 +67,14 @@ Use Cursor + MCP to discover dataset IDs and column names, or find them in Domo 
 
 ## 4. Local development
 
-```powershell
-domo dev
-# Open http://localhost:3000
-```
+Two patterns, depending on the app:
+
+- **Vite apps with the ryuu-proxy plugin** (`vite.config.js` imports `@domoinc/ryuu-proxy`): `npm install`, then `npm run dev` → `http://localhost:5173`. Data queries go through the plugin, so they need `proxyId` (section 6). Current examples: `domo-call-reporting-v2`, `domo-call-reporting`, `react-charts`, `ai-domo-call-tracking`.
+- **Apps without the plugin** (for example `html-table-brick`, `"dev": "domo dev"`): `domo dev` → `http://localhost:3000`.
 
 - UI hot-reloads on file changes
-- Data queries require a published app + `proxyId` (next section)
+- Data queries need a published app + `proxyId` (section 6)
+- The Vite dev server stays running in the foreground. Stop it before restarting; on Windows, `Get-NetTCPConnection -LocalPort 5173 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`
 
 ### Thumbnail
 
@@ -91,20 +92,30 @@ domo publish
 
 ## 6. Enable live data (proxyId)
 
-1. Open the card in Domo
-2. Copy the card ID from the URL: `/kpis/details/{proxyId}`
-3. Add to manifest:
+`proxyId` is the **domoapps app-instance UUID**, not the numeric card ID from `/kpis/details/{id}`. The proxy rejects the card ID; its error hint says the value must be the domoapps iframe UUID.
+
+1. Open the live card in Domo (`/kpis/details/{cardId}`) and open browser devtools
+2. Find the app `<iframe>` in the Elements panel. Its `name` attribute looks like `appFrame-<UUID-A>-<UUID-B>`
+3. Set `proxyId` in `public/manifest.json` (or `manifest.json` for non-Vite apps) to one of the UUIDs and test it:
 
 ```json
 {
   "id": "your-design-id",
-  "proxyId": "your-card-id"
+  "proxyId": "UUID-A"
 }
 ```
 
-4. Restart `domo dev` — `domo.data.query('alias')` now proxies through the card
+4. Restart the dev server, then check the proxy directly. Use your dataset alias from `datasetsMapping`:
 
-Required for AppDB, Workflows, and Code Engine during local dev.
+```powershell
+Invoke-WebRequest -UseBasicParsing 'http://localhost:5173/data/v1/calls?limit=1'
+```
+
+A 200 response with a JSON `columns` array means it's working. If you get 400 with an empty body, try the other UUID. If neither works, the instance may not have the dataset mapped.
+
+**Without `proxyId`** the Vite plugin creates a temporary app instance from `manifest.id` and logs its UUID. In our test, every data call against that temporary instance returned 400, so don't rely on it for data.
+
+Required for data, AppDB, Workflows, and Code Engine during local dev. Run `domo login` first. If the dev server reports "No Domo CLI login found" or "Domo session expired", log in again.
 
 ## 7. Versioning
 

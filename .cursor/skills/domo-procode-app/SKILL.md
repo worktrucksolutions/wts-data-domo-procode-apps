@@ -38,7 +38,19 @@ Load this skill when building or publishing a React Pro Code app in this monorep
 - After first `domo publish`, persist design `id` in source `public/manifest.json`.
 - Bump **`manifest.json` `version`** before republish when you want version history (`package.json` version is unrelated).
 - `ignore` must exclude `src/**` and `node_modules/**` so only built `dist/` assets ship.
-- Local ryuu-proxy needs a UUID **`proxyId`** (domoapps instance), not the numeric Domo card URL id — see `apps/domo-call-reporting/scripts/resolve-manifest.mjs`.
+- Local ryuu-proxy needs a UUID **`proxyId`** (the domoapps app-instance UUID), not the numeric card ID from `/kpis/details/{id}`. Find it in the app iframe's `name` attribute (`appFrame-<UUID-A>-<UUID-B>`). Both UUIDs appear there; for `domo-call-reporting-v2` card `1075833125`, `UUID-A` returned data and was used. Verify by calling the dev server's `/data/v1/<alias>?limit=1` and expecting 200 with a `columns` array. Keep `proxyId` local: don't commit it, and stage only the other manifest hunks.
+- Without `proxyId`, the plugin creates a temporary instance from `manifest.id`. Its data calls returned 400 in our test. Don't use it for data.
+
+## Local dev (Vite + ryuu-proxy)
+
+Reference implementation: `apps/domo-call-reporting-v2` (its `vite.config.js` has the proxy plugin and `scripts/resolve-manifest.mjs` is the proxyId resolver).
+
+1. `domo login` once per machine. Re-run if the dev server reports "No Domo CLI login found" or "Domo session expired".
+2. `npm install`, then `npm run dev`. The dev server runs in the foreground, so start it as a background process and don't wait for it to exit. It serves `http://localhost:5173`.
+3. Set `proxyId` (above), restart, and check `/data/v1/<alias>?limit=1`.
+4. To restart, free port 5173 first: `Get-NetTCPConnection -LocalPort 5173 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`.
+
+Apps without the proxy plugin (for example `html-table-brick`) use `domo dev` instead.
 
 ## Publish / local data
 
@@ -47,9 +59,9 @@ cd apps/<app-name>
 npm run domo:publish   # vite build && domo publish -d dist
 ```
 
-Local pattern in this repo: build to `dist/`, then `domo:dev` / `scripts/domo-dev.ps1` against built output with ryuu-proxy.
+`domo:dev` / `scripts/domo-dev.ps1` runs `domo dev` against the built `dist/` output. Use it when you want to test the built bundle rather than the Vite dev server.
 
-More workflow: `docs/GETTING-STARTED.md`. Dataset discovery: Domo MCP (`docs/DOMO-MCP.md`) — do not embed tokens in app code.
+More workflow: `docs/GETTING-STARTED.md`. Dataset discovery: Domo MCP (`docs/DOMO-MCP.md`), do not embed tokens in app code.
 
 ## UI / styles (Domo card friendly)
 
@@ -75,6 +87,13 @@ Shell:
 ```
 
 Prefer light Domo-card UI; Vite `base: './'` for relative Domo asset paths.
+
+### Inputs must work in Chrome, Firefox, and Safari
+
+- Never ship `<input type="month">`, `type="week"`, or `type="datetime-local"`. Firefox desktop and desktop Safari show an unvalidated text box and ignore `min`/`max`.
+- Use `type="date"`, a native `<select>`, or a custom picker. For months, copy `apps/domo-call-reporting-v2/src/components/MonthGrid.jsx` (month-grid popover, chosen in DATA-685; it disables out-of-range months and closes on Escape or outside click).
+- Validate input values in the change handler (months: `^\d{4}-(0[1-9]|1[0-2])$`) before using them in queries or `Date` parsing.
+- Check each input in Chrome, Firefox, and Safari before release.
 
 ## Related skills
 

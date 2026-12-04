@@ -35,7 +35,13 @@ npm install
 npm run dev
 ```
 
-Requires a published design `id` in `public/manifest.json` so `@domoinc/ryuu-proxy` can create a temporary instance (added after first `domo publish`).
+Dev server: `http://localhost:5173`. It runs in the foreground, so run it as a background process.
+
+Data calls need `proxyId` in `public/manifest.json`, set to the app-instance UUID from the live card's iframe (`name="appFrame-<UUID-A>-<UUID-B>"`). Use `UUID-A` for the Call Reporting v2 card (`1075833125`). Do not use the numeric card ID. Check with `/data/v1/calls?limit=1`, which should return 200. Without `proxyId`, the plugin creates a temporary instance from the design `id`, and its data calls return 400.
+
+Before restarting, free port 5173: `Get-NetTCPConnection -LocalPort 5173 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`.
+
+See [docs/GETTING-STARTED.md](../../docs/GETTING-STARTED.md) section 6.
 
 ## Publish
 
